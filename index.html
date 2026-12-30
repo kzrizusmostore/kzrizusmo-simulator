@@ -121,15 +121,15 @@ function mesh(p,n,c,i,uv){const vao=gl.createVertexArray();gl.bindVertexArray(va
  return{box,vao,count:i.length,type:i instanceof Uint16Array?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT,hasC:!!c}}
 /* shader */
 function prog(vs,fs){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(t);gl.shaderSource(h,'#version 300 es\nprecision highp float;precision highp sampler2DShadow;\n'+s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
- ['aP','aN','aC','aUV','aI','aJ','aW'].forEach((n,i)=>gl.bindAttribLocation(p,i,n));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+ ['aP','aN','aC','aUV','aI','aJ','aW','aY'].forEach((n,i)=>gl.bindAttribLocation(p,i,n));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
  const u={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){const n=gl.getActiveUniform(p,i).name;u[n.replace('[0]','')]=gl.getUniformLocation(p,n)}return{p,u}}
-const SWAY=`in vec4 aI,aJ,aW;uniform float uSkin;uniform mat4 uBones[16];mat4 skin(){if(uSkin<.5)return mat4(1.);return uBones[int(aJ.x)]*aW.x+uBones[int(aJ.y)]*aW.y+uBones[int(aJ.z)]*aW.z+uBones[int(aJ.w)]*aW.w;}vec3 rot(vec3 v){float c=cos(aI.z),s=sin(aI.z);return vec3(c*v.x+s*v.z,v.y,c*v.z-s*v.x);}
-vec4 world(){vec4 w=uM*vec4(rot((skin()*vec4(aP,1.)).xyz)*aI.w+vec3(aI.x,0.,aI.y),1.);if(aC.a>.002&&aC.a<.6){w.x+=sin(uT*1.7+w.x*.31+w.z*.43)*aC.a*.3;w.z+=cos(uT*1.3+w.x*.52+w.z*.2)*aC.a*.22;}return w;}`;
+const SWAY=`in float aY;in vec4 aI,aJ,aW;uniform float uSkin;uniform mat4 uBones[16];mat4 skin(){if(uSkin<.5)return mat4(1.);return uBones[int(aJ.x)]*aW.x+uBones[int(aJ.y)]*aW.y+uBones[int(aJ.z)]*aW.z+uBones[int(aJ.w)]*aW.w;}vec3 rot(vec3 v){float c=cos(aI.z),s=sin(aI.z);return vec3(c*v.x+s*v.z,v.y,c*v.z-s*v.x);}
+vec4 world(){vec4 w=uM*vec4(rot((skin()*vec4(aP,1.)).xyz)*aI.w+vec3(aI.x,aY,aI.y),1.);if(aC.a>.002&&aC.a<.6){w.x+=sin(uT*1.7+w.x*.31+w.z*.43)*aC.a*.3;w.z+=cos(uT*1.3+w.x*.52+w.z*.2)*aC.a*.22;}return w;}`;
 const SKY=`uniform vec3 uTop,uHor,uSunDir,uSunCol;uniform float uNight,uT;
 vec3 skyBase(vec3 d){float h=max(d.y,0.);vec3 c=mix(uHor,uTop,pow(h,.55));float s=max(dot(d,uSunDir),0.);c+=uSunCol*(pow(s,8.)*.18+pow(s,900.)*mix(6.,2.,uNight));return c;}`;
 const main=prog(`in vec3 aP,aN;in vec4 aC;in vec2 aUV;uniform mat4 uM,uVP,uLVP;uniform float uT;out vec3 vW,vN;out vec4 vC,vL;out vec2 vUV;
 ${SWAY}
-void main(){vec4 w=world();vW=w.xyz;vN=mat3(uM)*rot(mat3(skin())*aN);vC=aC;vUV=abs(aC.a*255.-19.)<.5?vec2(((gl_VertexID+1)>>1)&1,(gl_VertexID>>1)&1):aUV;vL=uLVP*w;gl_Position=uVP*w;}`,
+void main(){vec4 w=world();vW=w.xyz;vN=mat3(uM)*rot(mat3(skin())*aN);vC=aC;vUV=aUV;vL=uLVP*w;gl_Position=uVP*w;}`,
 `in vec3 vW,vN;in vec4 vC,vL;in vec2 vUV;out vec4 o;
 uniform vec3 uTint,uEye,uAmbS,uAmbG,uSunLight,uHead,uHeadDir;uniform float uSpec,uShin,uRefl,uEmis,uBump,uWater,uAlpha,uCut,uHeadOn;uniform vec3 uLamp[8];
 uniform sampler2DShadow uShadow;uniform sampler2D uNM,uSkinTex;uniform float uSkin;uniform float uEnv,uSoft;uniform highp sampler2DArray uTex;
@@ -140,7 +140,7 @@ float shadow(vec3 N){vec3 p=vL.xyz/vL.w*.5+.5;if(p.x<0.||p.x>1.||p.y<0.||p.y>1.|
  for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)s+=texture(uShadow,vec3(p.xy+vec2(x,y)*t,p.z-b));s/=9.;
  float e=smoothstep(.38,.5,max(abs(p.x-.5),abs(p.y-.5)));return mix(s,1.,e);}
 void main(){
- vec4 sk=texture(uSkinTex,vUV);if(uCut>.5&&(sk.a<.4||(uCut<1.5&&length(uEye-vW)<5.5)))discard;vec3 base=pow((uSkin+uCut>.5?sk.rgb*1.08:vC.rgb)*uTint,vec3(2.2));vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 V=normalize(uEye-vW);
+ vec4 sk=texture(uSkinTex,vUV);bool daun=uCut>2.5;if(uCut>.5&&(sk.a<.4||(uCut<1.5&&length(uEye-vW)<5.5)||(daun&&length(uEye-vW)<3.5)))discard;vec3 base=pow((uSkin+uCut>.5?sk.rgb*1.08:vC.rgb)*uTint,vec3(2.2));vec3 N=normalize(vN);if(!gl_FrontFacing&&!daun)N=-N;vec3 V=normalize(uEye-vW);
  if(uBump>0.){vec3 dp1=dFdx(vW),dp2=dFdy(vW);vec2 d1=dFdx(vUV),d2=dFdy(vUV);vec3 p2=cross(dp2,N),p1=cross(N,dp1);vec3 T=p2*d1.x+p1*d2.x,B=p2*d1.y+p1*d2.y;float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12));vec3 n=texture(uNM,vUV).xyz*2.-1.;N=normalize(mat3(T*m,B*m,N)*n);}
  float spec=uSpec,shin=uShin,refl=uRefl;
  if(uWater>0.){vec2 q=vW.xz;float a=sin(q.x*1.9+uT*1.4)+sin(q.y*2.7-uT*1.1)+sin((q.x+q.y)*4.1+uT*2.);float b=cos(q.y*2.2+uT)+cos(q.x*3.1-uT*1.7)+cos((q.x-q.y)*3.7+uT*1.5);N=normalize(vec3(a*.035,1.,b*.035));spec=1.2;shin=220.;refl=.75;
@@ -158,17 +158,15 @@ void main(){
   if(wood){ly=3.;tc=sd*vec2(2.2,.7);}
   if(roof){ly=5.;tc=vec2(dot(vW.xz,normalize(vec2(-n0.z,n0.x)))*.5,-vW.y*.75);}
   if(grass){ly=0.;tc=vW.xz*.42;}
-  bool leaf=abs(vC.a*255.-19.)<.5,plain=vC.a<.002,rock=plain&&!flatG&&!grass&&abs(base.r-base.g)<.05&&abs(base.g-base.b)<.08&&lu>.1&&lu<.45,brick=plain&&!up&&vW.y<.75&&lu>.35;
-  if(!up&&length(vW.xz)>120.){ly=7.;tc=vec2(vW.x+vW.z,vW.y)*.045;}
-  if(rock){ly=7.;tc=(up?vW.xz:sd)*.8;}
-  if(brick){ly=8.;tc=sd*.8;}
-  if(leaf){ly=6.;tc=vUV;}
-  vec4 t4=texture(uTex,vec3(tc,ly));if(leaf&&t4.a<.3)discard;
+  bool plain=vC.a<.002,rock=plain&&!flatG&&!grass&&abs(base.r-base.g)<.05&&abs(base.g-base.b)<.08&&lu>.1&&lu<.45,brick=plain&&!up&&vW.y<.75&&lu>.35;
+  if(!up&&length(vW.xz)>120.){ly=6.;tc=vec2(vW.x+vW.z,vW.y)*.045;}
+  if(rock){ly=6.;tc=(up?vW.xz:sd)*.8;}
+  if(brick){ly=7.;tc=sd*.8;}
+  vec4 t4=texture(uTex,vec3(tc,ly));
   vec3 tx=pow(t4.rgb,vec3(2.2)),soil=pow(texture(uTex,vec3(vW.xz*.37,1.)).rgb,vec3(2.2));
   float th=dot(tx,W),av=dot(pow(textureLod(uTex,vec3(.5,.5,ly),9.).rgb,vec3(2.2)),W);
-  if(leaf)base*=th*1.8;
-  else if(grass)base=mix(tx*1.25,soil,smoothstep(.5,.72,vn(vW*.23)*.7+vn(vW*1.9)*.3));
-  else if(road)base=tx*1.3*clamp(dot(texture(uTex,vec3(vW.xz*.11,7.)).rgb,W)*2.,.6,1.35);
+  if(grass)base=mix(tx*1.25,soil,smoothstep(.5,.72,vn(vW*.23)*.7+vn(vW*1.9)*.3));
+  else if(road)base=tx*1.3*clamp(dot(texture(uTex,vec3(vW.xz*.11,6.)).rgb,W)*2.,.6,1.35);
   else if(brick)base=tx;
   else if(grv)base=mix(tx,base,.25);
   else if(roof)base=mix(tx,base*.5,.2);
@@ -177,11 +175,12 @@ void main(){
   base=mix(vec3(dot(base,vec3(.21,.72,.07))),base,.82)*.92;
   if(length(vW.xz)>120.)base*=.5+vn(vW*.35)*.6+vn(vW*.09)*.4;
   base*=.8+.34*(vn(vW*1.3)*.6+vn(vW*5.)*.4);
-  float hg=dot(texture(uTex,vec3(tc,ly),1.).rgb,W)*(leaf?0.:.022)*(1.-smoothstep(5.,18.,length(uEye-vW)));
+  float hg=dot(texture(uTex,vec3(tc,ly),1.).rgb,W)*.022*(1.-smoothstep(5.,18.,length(uEye-vW)));
   vec3 sx=dFdx(vW),sy=dFdy(vW),r1=cross(sy,N),r2=cross(N,sx);float det=dot(sx,r1);
   N=normalize(abs(det)*N-sign(det)*(dFdx(hg)*r1+dFdy(hg)*r2));
   float ro=vn(vW*.8+11.);spec=mix(.32,.02,ro);shin=mix(64.,6.,ro);spec*=.4;}
  float sh=shadow(N);float nl=mix(max(dot(N,uSunDir),0.),clamp((dot(N,uSunDir)+.25)/1.25,0.,1.),uEnv*(1.-uWater));
+  if(daun){nl=clamp((dot(N,uSunDir)+.6)/1.6,0.,1.);sh=mix(sh,1.,.35);}
  vec3 amb=mix(uAmbG,uAmbS,N.y*.5+.5);vec3 c=base*(amb*mix(1.,.72,uEnv)+uSunLight*nl*sh*mix(1.,1.25,uEnv));
  if(uEnv>.5&&vC.a>.06&&vC.a<.1)c+=base*uSunLight*pow(max(dot(-V,uSunDir),0.),2.)*.7*sh;
  vec3 H=normalize(uSunDir+V);c+=uSunLight*spec*pow(max(dot(N,H),0.),shin)*sh*step(0.,nl);
@@ -193,7 +192,7 @@ void main(){
  float dist=length(uEye-vW);float fog=max(1.-exp(-pow(dist*.0038,2.)),smoothstep(.6*${JARAK.toFixed(1)},.96*${JARAK.toFixed(1)},dist));vec3 vd=-V;vd.y=max(vd.y,.02);c=mix(c,skyBase(normalize(vd)),fog);
  c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);float a=uAlpha;if(uSoft>0.)a*=pow(abs(dot(normalize(vN),V)),2.5)*(.5+vn(vW*4.-vec3(0,uT,0)));
  o=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),uAlpha<.999?a:uEnv);}`);
-const depth=prog(`in vec3 aP;in vec4 aC;uniform mat4 uM,uLVP;uniform float uT;${SWAY}void main(){gl_Position=uLVP*world();}`,`out vec4 o;void main(){o=vec4(1);}`);
+const depth=prog(`in vec3 aP;in vec4 aC;in vec2 aUV;uniform mat4 uM,uLVP;uniform float uT;out vec2 vUV;${SWAY}void main(){vUV=aUV;gl_Position=uLVP*world();}`,`in vec2 vUV;uniform sampler2D uSkinTex;uniform float uCut;out vec4 o;void main(){if(uCut>.5&&texture(uSkinTex,vUV).a<.4)discard;o=vec4(1);}`);
 const sky=prog(`uniform mat4 uInv;uniform vec3 uEye;out vec3 vD;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.;vec4 w=uInv*vec4(p,1.,1.);vD=w.xyz/w.w-uEye;gl_Position=vec4(p,.99999,1.);}`,
 `in vec3 vD;out vec4 o;${SKY}
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -222,7 +221,7 @@ const seenBox=(P,b,pad)=>P.every(p=>p[0]*b[p[0]>0?3:0]+p[1]*b[p[1]>0?4:1]+p[2]*b
 const seenBall=(P,c,r)=>P.every(p=>p[0]*c[0]+p[1]*c[1]+p[2]*c[2]+p[3]>-r);
 const newBox=()=>[1e9,1e9,1e9,-1e9,-1e9,-1e9];
 function grow(b,x,y,z){if(x<b[0])b[0]=x;if(y<b[1])b[1]=y;if(z<b[2])b[2]=z;if(x>b[3])b[3]=x;if(y>b[4])b[4]=y;if(z>b[5])b[5]=z}
-function seen(d,P,pad){const m=d.m;if(m.cells)return true;if(d.at)return seenBall(P,d.at,d.at[3]+pad);if(d.o.bones)return true;
+function seen(d,P,pad){const m=d.m;if(m.cells||m.banyak)return true;if(d.at)return seenBall(P,d.at,d.at[3]+pad);if(d.o.bones)return true;
  const b=m.box,t=d.mat,k=Math.max(Math.hypot(t[0],t[1],t[2]),Math.hypot(t[4],t[5],t[6]),Math.hypot(t[8],t[9],t[10]));
  return seenBall(P,M.pt(t,[(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2]),Math.hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2])/2*k+pad)}
 /* kelompokkan isi per petak tanah, urut supaya petak bersebelahan digambar sekaligus */
@@ -272,6 +271,14 @@ const LAMPS=[];
 function hill(x,z){const r=Math.hypot(x,z*1.15);const k=smooth((r-300)/70);return k*(7+5*Math.sin(x*.047)*Math.cos(z*.061)+3*Math.sin(x*.11+z*.083))}
 const STEAM=[];
 let PTAT=null;
+/* Model pohon & bensin (Sketchfab, CC BY 4.0 http://creativecommons.org/licenses/by/4.0/, diubah: disederhanakan):
+   "Pohon" oleh vikanovia28        https://sketchfab.com/3d-models/pohon-794d4122cec24186b00df68859c480d0
+   "Palm Tree Realistic" oleh 00amza  https://sketchfab.com/3d-models/palm-tree-realistic-ced3b31f14f940d0b7480a83e6f8c9c0
+   "Petrol Bottle Indonesian" oleh solodevelopment97  https://sketchfab.com/3d-models/petrol-bottle-indonesian-cd0d2b85309c45e3abefbc2e0918125d
+   "Tree GN" oleh TechArtBGN       https://sketchfab.com/3d-models/tree-gn-40da979cb23f492583ec89c4196cff4e */
+const POHON=[['pohon1',.3],['pohon2',.35],['pohon4',.8]].map(([nama,tebal])=>({nama,tebal,tanam:[],col:new Set()}));
+let BENSIN=null,bensinM=[];const BENSIN_COL=new Set();
+const lepasPohon=()=>{for(const P of POHON)if(!P.bagian)lepasCol(P.col);if(!bensinM.length)lepasCol(BENSIN_COL)};
 function buildWorld(){
  const R=rng(771),G=new Geo();
  /* tanah */
@@ -329,14 +336,16 @@ function buildWorld(){
  for(const[s,o]of[[11,7],[11,-7],[22,8],[24,-8],[34,9]]){const q=onPath(s,o);if(!free(q.x,q.z,2))continue;
   const d=onPath(s-7,0),yaw=Math.atan2(d.x-q.x,d.z-q.z),g=new Geo();g.box(0,.12,0,2.8,.24,2.8,[96,94,90]);g.box(0,.57,0,2.2,.66,2.2,[108,104,98]);g.box(0,.57,1.12,1.1,.34,.05,[214,170,60]);
   G.merge(g,M.mul(M.t(q.x,0,q.z),M.ry(yaw)));COL.push([q.x,q.z,1.6]);TALL.push([q.x,q.z,1.6]);PTAT=[q.x,q.z,yaw];break}
- /* pohon */
- const leaves=(cx,cy,cz,r,ry,n,col,s)=>{s*=1.8;while(G.p.length/3%4)G.v([0,0,0],[0,1,0],[0,0,0]);for(let i=0;i<n;i++){const y=Q()*2-1,a=Q()*TAU,q=Math.sqrt(1-y*y),d=[q*Math.cos(a),y,q*Math.sin(a)],m=.75+Q()*.4,p=[cx+d[0]*r*m,cy+y*ry*m,cz+d[2]*r*m],N=norm([d[0]+Q()-.5,y+Q()*.9,d[2]+Q()-.5]),t=norm(cross(N,[Q()-.5,1,Q()-.5])),w=cross(N,t),c=mix3(col,[150,166,70],Q()*.3+Math.max(0,y)*.2),k=G.p.length/3;
-  G.v(add(p,mulS(t,s)),N,c,.075);G.v(add(p,mulS(w,s*.85)),N,c,.075);G.v(add(p,mulS(t,-s)),N,c,.075);G.v(add(p,mulS(w,-s*.85)),N,c,.075);G.i.push(k,k+1,k+2,k,k+2,k+3)}};
- const pine=(x,y,z,k)=>{G.cyl([x,y,z],.17*k,.07*k,2.9*k,[92,78,64],7);const c=mix3([34,74,34],[70,106,44],R()),near=Math.hypot(x-40,z)<60,far=!near;if(far)G.ball([x,y+2.3*k,z],.7*k,1.1*k,.7*k,c,6,4);
-  for(let i=0;i<(far?3:5);i++){const a=i*2.4,r=far?0:(.55-i*.08)*k;leaves(x+Math.cos(a)*r,y+(1.6+i*(far?.7:.46))*k,z+Math.sin(a)*r,(1.1-i*.13)*k,.55*k,near?48:far?12:22,c,(near?.16:far?.5:.25)*k)}};
- const oak=(x,y,z,k)=>{G.cyl([x,y,z],.2*k,.11*k,1.9*k,[96,76,60],7);const u=R(),c=mix3([42,92,36],[88,124,42],u<.12?.5:R()),near=Math.hypot(x-40,z)<60;for(let i=0;i<4;i++){const a=i*TAU/3+R();if(i<3){R();R()}const r=i<3?.7*k:0,p=[x+Math.cos(a)*r,y+(i<3?2+Q()*.3:2.85)*k,z+Math.sin(a)*r];G.rod([x,y+1.3*k,z],p,.07*k,[96,76,60],5);G.ball(p,.34*k,.3*k,.34*k,mix3(c,[20,50,20],.4),7,5,.09);leaves(p[0],p[1],p[2],.95*k,.78*k,near?75:9,c,(near?.17:.5)*k)}};
- let n=0;for(let i=0;i<9000&&n<1300;i++){let x=(R()-.5)*600,z=(R()-.5)*540;if(i%2){const r=ROADS[(R()*ROADS.length)|0],p=r[(R()*r.length)|0],a=R()*TAU,d=6+R()*30;x=p[0]+Math.cos(a)*d;z=p[1]+Math.sin(a)*d}if(!free(x,z,2.6))continue;const k=(.75+R()*.7)*1.6;(R()<.5?pine:oak)(x,hill(x,z),z,k);COL.push([x,z,.35*k]);n++}
- for(let i=0;i<300;i++){const a=R()*TAU,d=310+R()*90,x=Math.cos(a)*d,z=Math.sin(a)*d;pine(x,hill(x,z)-.2,z,(1.2+R())*1.4)}
+ /* bensin eceran (pohon3.glb) di tepi jalan, menghadap jalan */
+ for(let s=46;s<200;s+=2){const off=ROAD_W/2+1.15,q=onPath(s,off),p=onPath(s,0);if(![-.6,0,.6].every(u=>free(q.x+q.d[0]*u,q.z+q.d[2]*u,.5)))continue;
+  const yaw=Math.atan2(p.x-q.x,p.z-q.z);BENSIN={x:q.x,z:q.z,yaw};for(const u of[-.55,0,.55]){const c=[q.x+Math.cos(yaw)*u,q.z-Math.sin(yaw)*u,.45];BENSIN_COL.add(c);COL.push(c)}break}
+ /* pohon: di sini hanya posisinya, bentuknya dari assets/pohon*.glb */
+ const tanam=(i,x,y,z,s)=>POHON[i].tanam.push({x,y,z,s,yaw:(x*12.9+z*7.3)%TAU});
+ let n=0;for(let i=0;i<9000&&n<1300;i++){let x=(R()-.5)*600,z=(R()-.5)*540;if(i%2){const r=ROADS[(R()*ROADS.length)|0],p=r[(R()*r.length)|0],a=R()*TAU,d=6+R()*30;x=p[0]+Math.cos(a)*d;z=p[1]+Math.sin(a)*d}
+  if(!free(x,z,2.6)||JH_AT.some(([a,b])=>Math.hypot(x-a,z-b)<8))continue;
+  const s=.68+R()*.64,u=R();let j=u<.5?0:u<.8?1:2;if(j===2&&!free(x,z,4))j=0;
+  tanam(j,x,hill(x,z),z,s);const c=[x,z,POHON[j].tebal*s];POHON[j].col.add(c);COL.push(c);n++}
+ for(let i=0;i<300;i++){const a=R()*TAU,d=310+R()*90,x=Math.cos(a)*d,z=Math.sin(a)*d;tanam(i%2?0:2,x,hill(x,z)-.2,z,.95+R()*.8)}
  /* rumput, bunga, batu */
  for(let i=0;i<9000;i++){const x=(R()-.5)*100,z=(R()-.5)*80;if(!free(x,z,.55))continue;const c=mix3([78,134,44],[160,196,74],R());for(let k=0;k<3;k++){const a=R()*TAU,w=.018,hh=.16+R()*.24,o=[x+Math.cos(a)*.08,0,z+Math.sin(a)*.08];G.tri([o[0]-w,0,o[2]],[o[0]+w,0,o[2]],[o[0]+Math.cos(a)*.1,hh,o[2]+Math.sin(a)*.1],c,.1)}
   if(i%7==0){const y=.24+R()*.14,fc=[[255,255,255],[255,214,60],[240,90,110],[190,120,240],[255,140,50]][(R()*5)|0];G.ball([x,y,z],.035,.022,.035,fc,6,4,.09);G.ball([x,y+.035,z],.012,.012,.012,[250,190,30],5,3,.09)}}
@@ -665,9 +674,9 @@ function drawCat(t){petDraw(CATP,cat.walk?'walk':'Take 001',cat.walk?t*1.1:catT-
 
 /* ===== keadaan ===== */
 const pondM=[];
-const world=buildWorld(),lake=buildLake();
 /* rumah hutan (jungle_house_3d_model_free.glb) */
 const JH_AT=[[-62, 36, 1], [-50, -50, 0.27], [-24, 56, 2.96], [16, 50, 1.26], [36, 18, 0.4], [56, -38, 2.11]],JH={v:94354,i:396723};let jhM=[];
+const world=buildWorld(),lake=buildLake();
 const JH_COL=new Set();
 for(const[x,z,a]of JH_AT)for(const u of[-1.6,1.6])for(const w of[-2.4,0,2.4]){const q=[x+u*Math.cos(a)+w*Math.sin(a),z-u*Math.sin(a)+w*Math.cos(a),2];JH_COL.add(q);COL.push(q)}
 /* Gerobak: model "Bubur Ayam" oleh Hafizh_Mohamad, CC BY 4.0, https://sketchfab.com/3d-models/bubur-ayam-81467e9c25984b9ebcaeabf65ac5456d (diubah: disederhanakan)
@@ -828,7 +837,7 @@ const PUFF=(()=>{const g=new Geo();g.ball([0,0,0],1,1,1,[206,180,140],8,6);retur
 const BIRD=(()=>{const g=new Geo();g.tri([.1,0,0],[-.12,0,0],[-.08,0,.55],[40,44,56]);return g.build()})();
 const WING=(()=>{const g=new Geo();g.quad([.08,0,0],[-.06,0,0],[-.1,0,.13],[.1,0,.15],[255,255,255]);return g.build()})();
 function scene(night){
- draw(world,null,{spec:.04,shin:8,env:1});if(Q()[3])draw(world.tuft,null,{env:1,noShadow:1});draw(lake,null,{water:1,noShadow:1,env:1});for(const[x,z,a]of JH_AT){const d=Math.hypot(x-cam.tgt[0],z-cam.tgt[2]);if(d<90)for(const q of jhM)draw(q.m,M.mul(M.t(x,0,z),M.ry(a)),{cut:2,tex:q.tex,tint:q.tint,noShadow:d>30,spec:.03,shin:8})}drawCats();drawPemulung();drawGerobak();for(const q of pondM)draw(q.m,null,{cut:1,tex:q.tex,tint:q.tint,noShadow:q.ns,spec:.02,shin:8});
+ draw(world,null,{spec:.04,shin:8,env:1});if(Q()[3])draw(world.tuft,null,{env:1,noShadow:1});draw(lake,null,{water:1,noShadow:1,env:1});for(const[x,z,a]of JH_AT){const d=Math.hypot(x-cam.tgt[0],z-cam.tgt[2]);if(d<90)for(const q of jhM)draw(q.m,M.mul(M.t(x,0,z),M.ry(a)),{cut:2,tex:q.tex,tint:q.tint,noShadow:d>30,spec:.03,shin:8})}drawCats();drawPemulung();drawGerobak();drawPohon();drawBensin();for(const q of pondM)draw(q.m,null,{cut:1,tex:q.tex,tint:q.tint,noShadow:q.ns,spec:.02,shin:8});
  for(const p of STEAM.filter(p=>Math.hypot(p[0]-cam.tgt[0],p[2]-cam.tgt[2])<60))for(let i=0;i<8;i++){const k=(clock*.2+i/8)%1,r=.09+k*.4;draw(PUFF,M.mul(M.t(p[0]+Math.sin(clock+i*2.4)*k*.3+k*k*.6,p[1]+k*1.8,p[2]+Math.cos(clock*.8+i)*k*.25),M.s(r,r,r)),{alpha:Math.sin(k*PI)*.42,noShadow:1,soft:1,emis:.3,tint:[1.15,1.3,1.55]})}
  if(ptM&&PTAT){const[x,z,a]=PTAT,d=Math.hypot(x-cam.tgt[0],z-cam.tgt[2]);if(d<90)for(const q of ptM)draw(q.m,M.chain(M.t(x,.9,z),M.ry(a),M.s(2.5,2.5,2.5)),{cut:2,tex:q.tex,tint:q.tint,spec:.05,shin:12,noShadow:d>30});
   if(d<9&&!ptSeen){ptSeen=true;flash('Patung silat. Model: Yudianggara (CC BY 4.0)')}}
@@ -953,14 +962,11 @@ function postFX(){const w=cv.width,h=cv.height;gl.bindFramebuffer(gl.READ_FRAMEB
    const g=x.createLinearGradient(X,0,X+64,0);[[0,'#6e2c17'],[.35,'#c4683c'],[.65,'#a24a28'],[1,'#521d0e']].forEach(q=>g.addColorStop(...q));
    x.fillStyle='rgba(0,0,0,.55)';p(7);x.fillStyle=g;p(0);x.fillStyle=`rgba(30,15,5,${k*.45})`;p(0)}
    dots(2600,['rgba(40,55,20,.4)','rgba(0,0,0,.3)','rgba(255,220,190,.2)'],.7,3)},
- ()=>{x.clearRect(0,0,S,S);for(let i=0;i<70;i++){const a=r()*6.3,d=Math.sqrt(r())*170,l=55+r()*50;x.save();x.translate(256+Math.cos(a)*d,256+Math.sin(a)*d);x.rotate(r()*6.3);x.translate(-l/2,0);
-   x.fillStyle=pick(['#cdd9a8','#a9bb88','#e6eebe','#8d9e70','#bccb8c']);x.beginPath();x.moveTo(0,0);x.quadraticCurveTo(l*.45,-l*.42,l,0);x.quadraticCurveTo(l*.45,l*.42,0,0);x.fill();
-   x.strokeStyle='rgba(90,105,50,.8)';x.lineWidth=1.6;x.beginPath();x.moveTo(0,0);x.lineTo(l*.92,0);for(let v=1;v<5;v++)for(const q of[-1,1]){x.moveTo(l*v*.18,0);x.lineTo(l*(v*.18+.14),q*l*.13)}x.stroke();x.restore()}},
  ()=>{fill('#8a8781');dots(3200,['#9c9890','#75726c','#b0aca2','#66635d'],2,17,1);dots(70,['rgba(80,110,50,.35)'],8,30);lines(45,['rgba(25,22,20,.65)'],85,1.5,.8,4)},
  ()=>{fill('#b8b0a2');const v=Array.from({length:128},()=>pick(['#9c4a30','#ae5a3a','#86402c','#b4654a','#94513a']));for(let j=0;j<16;j++)for(let i=-1;i<9;i++){const X=i*64+(j%2)*32,Y=j*32;x.fillStyle='rgba(0,0,0,.4)';x.fillRect(X+4,Y+5,59,26);x.fillStyle=v[j*8+(i+8)%8];x.fillRect(X+3,Y+3,58,25)}dots(5000,['rgba(0,0,0,.25)','rgba(255,230,200,.2)'],.6,3)}];
  x.getImageData(0,0,1,1);
  gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D_ARRAY,gl.createTexture());gl.texStorage3D(gl.TEXTURE_2D_ARRAY,11,gl.RGBA8,2*S,2*S,L.length);
- L.forEach((fn,i)=>{fn();if(i!=6)dots(14000,['rgba(255,255,255,.09)','rgba(0,0,0,.14)'],.4,1.1);gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,2*S,2*S,1,gl.RGBA,gl.UNSIGNED_BYTE,cn)});
+ L.forEach((fn,i)=>{fn();dots(14000,['rgba(255,255,255,.09)','rgba(0,0,0,.14)'],.4,1.1);gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,2*S,2*S,1,gl.RGBA,gl.UNSIGNED_BYTE,cn)});
  gl.generateMipmap(gl.TEXTURE_2D_ARRAY);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
  const an=gl.getExtension('EXT_texture_filter_anisotropic');if(an)gl.texParameterf(gl.TEXTURE_2D_ARRAY,an.TEXTURE_MAX_ANISOTROPY_EXT,8);})();
 let rot=false,sz='',sinema=1;
@@ -989,9 +995,9 @@ function render(dt){
  const LVP=M.mul(M.ortho(ext,5,140),M.look(add(c,mulS(env.dir,70)),c,[0,1,0]));
  gl.bindFramebuffer(gl.FRAMEBUFFER,smFB);gl.viewport(0,0,SM,SM);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,null);
- gl.useProgram(depth.p);gl.uniformMatrix4fv(depth.u.uLVP,false,LVP);gl.uniform1f(depth.u.uT,clock);
+ gl.useProgram(depth.p);gl.uniformMatrix4fv(depth.u.uLVP,false,LVP);gl.uniform1f(depth.u.uT,clock);gl.uniform1i(depth.u.uSkinTex,7);
  const SP=planes(LVP);
- for(const d of DL)if(Q()[3]&&!d.o.noShadow&&seen(d,SP,PAD)){gl.uniform1f(depth.u.uSkin,d.o.bones?1:0);if(d.o.bones)gl.uniformMatrix4fv(depth.u.uBones,false,d.o.bones);gl.uniformMatrix4fv(depth.u.uM,false,d.mat);emit(d,SP)}
+ for(const d of DL)if(Q()[3]&&!d.o.noShadow&&seen(d,SP,PAD)){gl.uniform1f(depth.u.uSkin,d.o.bones?1:0);if(d.o.bones)gl.uniformMatrix4fv(depth.u.uBones,false,d.o.bones);gl.uniformMatrix4fv(depth.u.uM,false,d.mat);gl.uniform1f(depth.u.uCut,d.o.cut>2?1:0);if(d.o.cut>2){gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,d.o.tex)}emit(d,SP)}
  targets();gl.bindFramebuffer(gl.FRAMEBUFFER,FB.ms);gl.viewport(0,0,cv.width,cv.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  const CP=LIHAT;
  const u=main.u;gl.useProgram(main.p);setSky(u);gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniformMatrix4fv(u.uLVP,false,LVP);gl.uniform3fv(u.uEye,cam.eye);gl.uniform3fv(u.uAmbS,env.as);gl.uniform3fv(u.uAmbG,env.ag);gl.uniform3fv(u.uSunLight,env.sl);
@@ -1079,9 +1085,10 @@ window.claude?.hot?.snapshot?.(()=>({t:tsel}));
 const restore=d=>{if(d&&d.t!==undefined){tsel=d.t;timeUI()}};window.claude?.hot?.ready?window.claude.hot.ready(restore):restore(window.claude?.hot?.data);
 /* ===== LOBI. Ada data baru? Naikkan angka versi bagian yang berubah (atau tambah angka untuk part baru) ===== */
 const REPO='kzrizusmostore/kzrizusmo-simulator',CABANG='main'; /* semua file di folder assets ikut diunduh */
-const PUTAR={'motor-matic':180,'patung_silat':0,'empang-pohon':0,'rumah-hutan':0,'bubur_ayam':0}; /* derajat: ubah kalau arah model salah */
+const PUTAR={'motor-matic':180,'patung_silat':0,'empang-pohon':0,'rumah-hutan':0,'bubur_ayam':0,'pohon1':0,'pohon2':0,'pohon3':0,'pohon4':0}; /* derajat: ubah kalau arah model salah */
 
-const KOTAK={'motor-matic':[[-1.22,0,-.65],[1.22,1.34,.66]],'patung_silat':[[-.34,0,-.38],[.34,1,.38]],'empang-pohon':[[-8.23,0,-12.87],[16.55,9.29,11.55]],'rumah-hutan':[[-3.47,0,-4.5],[3.47,6.01,4.5]],'bubur_ayam':[[-.56,0,-1.15],[.56,2.01,1.15]]};
+const KOTAK={'motor-matic':[[-1.22,0,-.65],[1.22,1.34,.66]],'patung_silat':[[-.34,0,-.38],[.34,1,.38]],'empang-pohon':[[-8.23,0,-12.87],[16.55,9.29,11.55]],'rumah-hutan':[[-3.47,0,-4.5],[3.47,6.01,4.5]],'bubur_ayam':[[-.56,0,-1.15],[.56,2.01,1.15]],
+ 'pohon1':[[-2.4,0,-2.4],[2.4,8.5,2.4]],'pohon2':[[-2,0,-2],[2,8,2]],'pohon3':[[-.81,0,-.46],[.81,1.7,.46]],'pohon4':[[-4.6,0,-4.6],[4.6,9.1,4.6]]}; /* pohon: yang dipakai hanya tingginya */
 let daftar=[];
 async function ambilDaftar(){try{const r=await fetch(`https://api.github.com/repos/${REPO}/git/trees/${CABANG}?recursive=1`,{cache:'no-cache'});if(!r.ok)throw Error(r.status);
   const a=(await r.json()).tree.filter(t=>t.type==='blob'&&t.path.startsWith('assets/')&&!t.path.split('/').pop().startsWith('.')).map(t=>({f:t.path,ver:t.sha,size:t.size}));
@@ -1135,9 +1142,12 @@ async function bacaGLB(buf,nama){const dv=new DataView(buf);
    for(const g of G.values())tri(g,(v,ny)=>{if(ny>.95&&Math.abs(v[0][1]-tanah.y)<tol)titik.push(...v.flat())});
    const d=kotak([titik]);acuan={sk:23.2/Math.max(d[3]-d[0],d[5]-d[2]),cx:(d[0]+d[3])/2,cz:(d[2]+d[5])/2,y:tanah.y}}}
  const b=kotak([...G.values()].map(g=>g.p)),[lo,hi]=KOTAK[nama],S=[b[3]-b[0],b[4]-b[1],b[5]-b[2]],T=[hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]];
- const rs=S[0]/S[2]-1,rt=T[0]/T[2]-1,putar=Math.abs(rs)>.25&&rs*rt<0,ang=(PUTAR[nama]+(putar?90:0))*PI/180,c=Math.cos(ang),sn=Math.sin(ang),bs=Math.max(...T)/Math.max(...S);
+ const rs=S[0]/S[2]-1,rt=T[0]/T[2]-1,putar=Math.abs(rs)>.25&&rs*rt<0,pohon=/^pohon[124]$/.test(nama),ang=pohon?0:(PUTAR[nama]+(putar?90:0))*PI/180,c=Math.cos(ang),sn=Math.sin(ang),bs=Math.max(...T)/Math.max(...S);
  let sk=bs,cx=(b[0]+b[3])/2,cz=(b[2]+b[5])/2,y0=b[1],mx=(lo[0]+hi[0])/2,my=lo[1],mz=(lo[2]+hi[2])/2;
  if(acuan){({sk,cx,cz,y:y0}=acuan);mx=LAKE.x;mz=LAKE.z;my=.02}
+ if(pohon){ /* pusat = pangkal batang, tinggi mengikuti KOTAK, akar pohon4 sedikit ditanam */
+  const xs=[],zs=[],med=a=>a.sort((p,q)=>p-q)[a.length>>1];for(const g of G.values())for(let k=0;k<g.p.length;k+=3)if(g.p[k+1]<b[1]+S[1]*.1){xs.push(g.p[k]);zs.push(g.p[k+2])}
+  sk=hi[1]/S[1];cx=med(xs);cz=med(zs);mx=mz=0;my=nama==='pohon4'?-.35:0}
  const hasil=[];
  for(const g of G.values()){for(let k=0;k<g.p.length;k+=3){const x=g.p[k]-cx,z=g.p[k+2]-cz,nx=g.n[k],nz=g.n[k+2];
    g.p[k]=(x*c+z*sn)*sk+mx;g.p[k+1]=(g.p[k+1]-y0)*sk+my;g.p[k+2]=(z*c-x*sn)*sk+mz;g.n[k]=nx*c+nz*sn;g.n[k+2]=nz*c-nx*sn}
@@ -1152,9 +1162,65 @@ async function bacaGLB(buf,nama){const dv=new DataView(buf);
   gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,t);
   if(bmp){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp);gl.generateMipmap(gl.TEXTURE_2D)}
   else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(warna.map(v=>v*255)));
-  hasil.push({part,tex:t,tint:bmp?warna.slice(0,3):[1,1,1],m:mesh(new Float32Array(g.p),new Float32Array(g.n),new Uint8Array(g.p.length/3*4),new Uint32Array(g.i),new Float32Array(g.uv))})}
+  const ayun=new Uint8Array(g.p.length/3*4);if(pohon){gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);for(let v=0;v<g.p.length/3;v++)ayun[v*4+3]=clamp((g.p[v*3+1]/hi[1]-.35)/.65,0,1)*26} /* daun bergoyang */
+  hasil.push({part,tex:t,tint:bmp?warna.slice(0,3):[1,1,1],m:mesh(new Float32Array(g.p),new Float32Array(g.n),ayun,new Uint32Array(g.i),new Float32Array(g.uv))})}
  return hasil}
 const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+/* ===== pohon 3D (assets/pohon1, 2, 4): dekat = model penuh, jauh = potret dari model yang sama ===== */
+const potret=prog(`in vec3 aP;in vec2 aUV;uniform mat4 uM;out vec2 vUV;void main(){vUV=aUV;gl_Position=uM*vec4(aP,1.);}`,
+`in vec2 vUV;uniform sampler2D uT;out vec4 o;void main(){vec4 t=texture(uT,vUV);if(t.a<.4)discard;o=vec4(t.rgb,1.);}`);
+/* mipmap yang menjaga kerimbunan, supaya daun tidak menipis dari jauh */
+function mipRimbun(w,h,d){let isi=0;for(let i=3;i<d.length;i+=4)if(d[i]>101)isi++;isi/=w*h;
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,d);
+ for(let L=1;w>1||h>1;L++){const W=Math.max(1,w>>1),H=Math.max(1,h>>1),o=new Uint8Array(W*H*4);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=(y*W+x)*4;let r=0,g=0,b=0,a=0;
+   for(const q of[0,1,2,3]){const j=(Math.min(h-1,y*2+(q>>1))*w+Math.min(w-1,x*2+(q&1)))*4,A=d[j+3]+1;r+=d[j]*A;g+=d[j+1]*A;b+=d[j+2]*A;a+=A}
+   o[k]=r/a;o[k+1]=g/a;o[k+2]=b/a;o[k+3]=a/4-1}
+  const hist=new Uint32Array(256);for(let i=3;i<o.length;i+=4)hist[o[i]]++;
+  let t=255,n=hist[255];while(t>1&&n<isi*W*H)n+=hist[--t];
+  const c=o.slice();for(let i=3;i<c.length;i+=4)c[i]=Math.min(255,c[i]*103/t);
+  gl.texImage2D(gl.TEXTURE_2D,L,gl.RGBA,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,c);d=o;w=W;h=H}}
+function instansi(m,buf){gl.bindVertexArray(m.vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+ for(const[l,n,o]of[[4,4,0],[7,1,16]]){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,20,o);gl.vertexAttribDivisor(l,1)}
+ gl.bindVertexArray(null);m.banyak=true;m.inst=0}
+function siapkanPohon(P,bagian){
+ const b=newBox();for(const q of bagian){const k=q.m.box;grow(b,k[0],k[1],k[2]);grow(b,k[3],k[4],k[5])}
+ const r=1.08*Math.max(-b[0],b[3],-b[2],b[5]),y0=b[1],t=b[4]-y0,TH=384,TW=Math.round(clamp(TH*2*r/t,128,512)),W=TW*3;
+ /* potret dari 3 arah */
+ const tex=gl.createTexture();gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,TH,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+ const fb=gl.createFramebuffer(),dp=gl.createRenderbuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+ gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);gl.bindRenderbuffer(gl.RENDERBUFFER,dp);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,W,TH);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,dp);
+ gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.LESS);gl.disable(gl.BLEND);gl.clearBufferfv(gl.COLOR,0,[0,0,0,0]);gl.clear(gl.DEPTH_BUFFER_BIT);
+ gl.useProgram(potret.p);gl.uniform1i(potret.u.uT,6);
+ const proyeksi=[1/r,0,0,0,0,2/t,0,0,0,0,-.5/r,0,0,-1-2*y0/t,0,1];
+ for(let v=0;v<3;v++){gl.viewport(v*TW,0,TW,TH);gl.uniformMatrix4fv(potret.u.uM,false,M.mul(proyeksi,M.ry(-v*PI/3)));
+  for(const q of bagian){gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,q.tex);gl.bindVertexArray(q.m.vao);gl.drawElements(gl.TRIANGLES,q.m.count,q.m.type,0)}}
+ const px=new Uint8Array(W*TH*4);gl.readPixels(0,0,W,TH,gl.RGBA,gl.UNSIGNED_BYTE,px);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(fb);gl.deleteRenderbuffer(dp);
+ let R=0,G=0,B=0,n=0;for(let i=0;i<px.length;i+=4)if(px[i+3]){R+=px[i];G+=px[i+1];B+=px[i+2];n++}
+ for(let i=0;i<px.length;i+=4)if(!px[i+3]){px[i]=R/n;px[i+1]=G/n;px[i+2]=B/n}
+ gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,tex);mipRimbun(W,TH,px);
+ for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+ /* 3 bidang bersilang untuk pohon jauh */
+ const p=[],nr=[],uv=[],ix=[];
+ for(let v=0;v<3;v++){const c=Math.cos(v*PI/3),s=Math.sin(v*PI/3),a=p.length/3;
+  for(const[x,y]of[[-1,0],[1,0],[1,1],[-1,1]]){p.push(x*r*c,y0+y*t,-x*r*s);nr.push(...norm([x*c*.6,.5+y*.4,-x*s*.6]));uv.push((v+(x+1)/2)/3,y)}
+  ix.push(a,a+1,a+2,a,a+2,a+3)}
+ const jauh=mesh(new Float32Array(p),new Float32Array(nr),new Uint8Array(16*3),new Uint32Array(ix),new Float32Array(uv));
+ P.dekatBuf=gl.createBuffer();P.jauhBuf=gl.createBuffer();for(const q of bagian)instansi(q.m,P.dekatBuf);instansi(jauh,P.jauhBuf);
+ Object.assign(P,{bagian,jauh,tex,y0,t,r,dekat:new Float32Array(P.tanam.length*5),lain:new Float32Array(P.tanam.length*5)})}
+function drawPohon(){const batas=Q()[3]?32:20; /* meter: lebih dekat dari ini pakai model penuh */
+ for(const P of POHON){if(!P.bagian)continue;let a=0,b=0;
+  for(const t of P.tanam){const d=Math.hypot(t.x-cam.eye[0],t.z-cam.eye[2]),r=Math.max(P.r,P.t/2)*t.s;
+   if(d>JARAK+r||!nampak(t.x,t.y+(P.y0+P.t/2)*t.s,t.z,r*1.3+2))continue;
+   const dkt=d<batas,o=dkt?P.dekat:P.lain,k=(dkt?a++:b++)*5;o[k]=t.x;o[k+1]=t.z;o[k+2]=t.yaw;o[k+3]=t.s;o[k+4]=t.y}
+  gl.bindBuffer(gl.ARRAY_BUFFER,P.dekatBuf);gl.bufferData(gl.ARRAY_BUFFER,P.dekat.subarray(0,a*5),gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER,P.jauhBuf);gl.bufferData(gl.ARRAY_BUFFER,P.lain.subarray(0,b*5),gl.DYNAMIC_DRAW);
+  if(a)for(const q of P.bagian){q.m.inst=a;draw(q.m,null,{cut:3,tex:q.tex,tint:q.tint,spec:.03,shin:8})}
+  if(b){P.jauh.inst=b;draw(P.jauh,null,{cut:3,tex:P.tex,tint:[.86,.87,.86],spec:.02,shin:8,noShadow:1})}}}
+/* bensin eceran (assets/pohon3.glb) */
+function drawBensin(){if(!BENSIN)return;const{x,z,yaw}=BENSIN,d=Math.hypot(x-cam.tgt[0],z-cam.tgt[2]);if(d<90)for(const q of bensinM)draw(q.m,M.mul(M.t(x,groundY(x,z),z),M.ry(yaw)),{cut:2,tex:q.tex,tint:q.tint,spec:.08,shin:16,noShadow:d>30})}
+
 /* ===== mini-map ===== */
 const PT2=document.createElement('canvas');PT2.id='peta';PT2.width=PT2.height=240;$('app').appendChild(PT2);
 let petaDasar=null,petaXY=null;
@@ -1192,7 +1258,7 @@ async function simpanGame(){
  if(!await c.match(url)){const r=await fetch(url,{cache:'no-cache'});if(!r.ok)throw Error(r.status);await c.put(url,r)}
  return ok}
 async function lobi(){const L=$('load');
- L.innerHTML='<div id="lobi"><h1>kzrizusmo-simulator</h1><small></small><ul></ul><progress max="1" value="0"></progress><p role="status"></p><button id="lMain"></button> <button id="lDemo">Demo tanpa unduh</button> <button id="lHapus" hidden>Hapus data</button></div>';
+ L.innerHTML='<div id="lobi"><h1>kzrizusmo-simulator</h1><small></small><ul></ul><progress max="1" value="0"></progress><p role="status"></p><button id="lMain"></button> <button id="lDemo">Demo tanpa unduh</button> <button id="lHapus" hidden>Hapus data</button><div style="margin-top:8px;font-size:11px;opacity:.6">Pohon: vikanovia28, 00amza, TechArtBGN. Bensin eceran: solodevelopment97 (Sketchfab, CC BY 4.0)</div></div>';
  const[ul,bar,info,btn,hapus,total]=['ul','progress','p','#lMain','#lHapus','small'].map(s=>L.querySelector(s)),punya=new Set();
  const mb=n=>(n/1048576).toFixed(1).replace('.',',');
  btn.disabled=true;btn.textContent='Memeriksa…';
@@ -1201,7 +1267,7 @@ async function lobi(){const L=$('load');
  bDemo.onclick=async()=>{pakaiDemo=true;bDemo.disabled=btn.disabled=true;bDemo.textContent='Menyiapkan…';
   try{await CAT_SIAP;await Promise.all(imgTex.q||[]);
    MOTOR=[];ptM=null;jhM=[];PML=null;pondM.length=0;DEMO=motorDemo();petaDasar=null;
-   lepasCol(JH_COL);lepasCol(GRB_COL);grbM=[];
+   lepasCol(JH_COL);lepasCol(GRB_COL);grbM=[];bensinM=[];lepasPohon();
    mulai();flash('Mode demo')}
   catch(e){info.textContent='Demo gagal: '+e.message;bDemo.disabled=false;bDemo.textContent='Demo tanpa unduh'}};
  try{gudang=await caches.open('matik-model')}catch(e){}
@@ -1222,6 +1288,7 @@ async function lobi(){const L=$('load');
     try{H[n]=await bacaGLB(await new Blob(blob).arrayBuffer(),n)}catch(e){if(!e.rusak){gagal.push(e.message);continue}
      for(const d of a){delete MEM[d.f];await gudang?.delete(kunci(d));punya.delete(d.f)}lukis();throw e}}
    MOTOR=H['motor-matic'];ptM=H['patung_silat'];jhM=H['rumah-hutan'];grbM=H['bubur_ayam'];if(!grbM.length)lepasCol(GRB_COL);pondM.length=0;pondM.push(...H['empang-pohon']);
+    bensinM=H['pohon3'];for(const P of POHON)if(H[P.nama].length&&!P.bagian)siapkanPohon(P,H[P.nama]);lepasPohon();
    {const a=bagianModel('pemulung-sampah');if(!a.length)gagal.push('pemulung-sampah (tidak ada)');else try{const bl=[];for(const d of a)bl.push(await isi(d));PML=await bacaPemulung(await new Blob(bl).arrayBuffer())}catch(e){gagal.push('pemulung-sampah: '+e.message)}}
    await CAT_SIAP;await Promise.all(imgTex.q||[]);
    if(gudang){const pakai=new Set(daftar.map(kunci));for(const r of await gudang.keys())if(!pakai.has(r.url))await gudang.delete(r)}
