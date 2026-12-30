@@ -1,1 +1,123 @@
+name: Bangun APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    env:
+      SERTAKAN_MODEL: 'false'   # 'true' = model ikut masuk APK (+ sekitar 130 MB)
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Cek pecahan model
+        run: |
+          cek() {
+            h=$(for i in $(seq 1 $2); do cat "$1.glb.part$i"; done | sha256sum | cut -d' ' -f1)
+            [ "$h" = "$3" ] || { echo "::error::Pecahan $1 kurang atau rusak"; exit 1; }
+          }
+          cek motor-matic 2 e21ca43db957074dbbac66e94aad7dac45cfbc4e587891b14befeda6459a1456
+          cek patung_silat 3 6ab5ca62eda83c9d81b0404c2f51ffeff5e91f44ba6a859beedcb712fec699c2
+          cek empang-pohon 3 2fb54c1d6c9e88c61d77a60ba53186047362f098b045ad4e0eae34dacc9709e5
+          cek rumah-hutan 2 d77ec19cbca2457dd9f77a863a5e74801463a82ce016b0453dbfba526dea4011
+      - name: Buat proyek Android
+        run: |
+          set -e
+          A=android/app/src/main
+          mkdir -p $A/assets $A/java/com/kzrizusmo/simulator
+          for f in index.html; do
+            test -f "$f" || { echo "::error::File $f belum diunggah"; exit 1; }
+            cp "$f" $A/assets/
+          done
+          if [ "$SERTAKAN_MODEL" = "true" ]; then cp *.glb.part* $A/assets/; fi
+          cat > android/settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = 'kzrizusmo-simulator'
+          include ':app'
+          EOF
+          printf 'android.useAndroidX=true\norg.gradle.jvmargs=-Xmx3g\n' > android/gradle.properties
+          cat > android/app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.7.3' }
+          android {
+              namespace 'com.kzrizusmo.simulator'
+              compileSdk 35
+              defaultConfig {
+                  applicationId 'com.kzrizusmo.simulator'
+                  minSdk 24
+                  targetSdk 35
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
+          EOF
+          cat > $A/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <application android:label="kzrizusmo-simulator" android:largeHeap="true">
+              <activity android:name=".MainActivity" android:exported="true"
+                  android:screenOrientation="sensorLandscape"
+                  android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+                  android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          cat > $A/java/com/kzrizusmo/simulator/MainActivity.java <<'EOF'
+          package com.kzrizusmo.simulator;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.view.WindowManager;
+          import android.webkit.*;
+          import androidx.webkit.WebViewAssetLoader;
 
+          public class MainActivity extends Activity {
+              private WebView web;
+              @Override protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  if (android.os.Build.VERSION.SDK_INT >= 28) {
+                      WindowManager.LayoutParams p = getWindow().getAttributes();
+                      p.layoutInDisplayCutoutMode = 1;
+                      getWindow().setAttributes(p);
+                  }
+                  web = new WebView(this);
+                  web.getSettings().setJavaScriptEnabled(true);
+                  web.getSettings().setDomStorageEnabled(true);
+                  final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
+                      .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
+                  web.setWebViewClient(new WebViewClient() {
+                      @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                          return loader.shouldInterceptRequest(r.getUrl());
+                      }
+                  });
+                  setContentView(web);
+                  web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
+              }
+              @Override public void onWindowFocusChanged(boolean focus) {
+                  super.onWindowFocusChanged(focus);
+                  if (focus) getWindow().getDecorView().setSystemUiVisibility(5894);
+              }
+              @Override protected void onPause() { super.onPause(); web.onPause(); web.pauseTimers(); }
+              @Override protected void onResume() { super.onResume(); web.onResume(); web.resumeTimers(); }
+          }
+          EOF
+      - name: Bangun APK debug
+        run: |
+          curl -fsSL -o gradle.zip https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
+          unzip -q gradle.zip -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/gradle-8.11.1/bin/gradle" -p android assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v6
+        with:
+          name: kzrizusmo-simulator-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
