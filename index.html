@@ -729,8 +729,24 @@ async function bacaTracey(buf){const jl=new DataView(buf).getUint32(12,true),G=J
   if(ti){const im=G.images[G.textures[ti.index].source],bmp=await createImageBitmap(new Blob([view(im.bufferView)],{type:im.mimeType}));tex=gl.createTexture();gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp);gl.generateMipmap(gl.TEXTURE_2D)}
   parts.push({m,tex,cut:mt.alphaMode&&mt.alphaMode!=='OPAQUE'?2:0})}
  return{R,parts}}
+async function bacaVario(buf){const dv=new DataView(buf),jl=dv.getUint32(12,true),J=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,jl))),awal=28+jl;
+ const lihat=k=>{const a=J.accessors[k],v=J.bufferViews[a.bufferView],T={5121:Uint8Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array}[a.componentType],n=a.type==='SCALAR'?1:3,st=(v.byteStride||n*T.BYTES_PER_ELEMENT)/T.BYTES_PER_ELEMENT;return{a:new T(buf,awal+(v.byteOffset||0)+(a.byteOffset||0),(a.count-1)*st+n),st,n:a.count}};
+ const lokal=d=>{if(d.matrix)return new Float32Array(d.matrix);const[x,y,z,w]=d.rotation||[0,0,0,1],[a,b,c]=d.scale||[1,1,1],[p,q,r]=d.translation||[0,0,0];return new Float32Array([(1-2*(y*y+z*z))*a,2*(x*y+z*w)*a,2*(x*z-y*w)*a,0,2*(x*y-z*w)*b,(1-2*(x*x+z*z))*b,2*(y*z+x*w)*b,0,2*(x*z+y*w)*c,2*(y*z-x*w)*c,(1-2*(x*x+y*y))*c,0,p,q,r,1])};
+ const G=new Map(),jalan=(k,P)=>{const d=J.nodes[k],W=M.mul(P,lokal(d));if(d.mesh!==undefined)for(const pr of J.meshes[d.mesh].primitives){const g=G.get(pr.material)||{l:[],nv:0,ni:0};G.set(pr.material,g);g.l.push([pr,W]);g.nv+=J.accessors[pr.attributes.POSITION].count;g.ni+=J.accessors[pr.indices].count}(d.children||[]).forEach(c=>jalan(c,W))};
+ J.scenes[J.scene||0].nodes.forEach(k=>jalan(k,M.id()));
+ const b=[1e9,1e9,1e9,-1e9,-1e9,-1e9];for(const g of G.values()){g.p=new Float32Array(g.nv*3);g.nn=new Float32Array(g.nv*3);g.i=new Uint32Array(g.ni);let v=0,t=0;
+  for(const[pr,m]of g.l){const P=lihat(pr.attributes.POSITION),N=lihat(pr.attributes.NORMAL),I=lihat(pr.indices),cermin=dot3(cross([m[0],m[1],m[2]],[m[4],m[5],m[6]]),[m[8],m[9],m[10]])<0;
+   for(let k=0;k<P.n;k++){const o=(v+k)*3,x=P.a[k*P.st],y=P.a[k*P.st+1],z=P.a[k*P.st+2],X=N.a[k*N.st],Y=N.a[k*N.st+1],Z=N.a[k*N.st+2];let q=0;
+    for(let c=0;c<3;c++){const h=m[c]*x+m[c+4]*y+m[c+8]*z+m[c+12],u=m[c]*X+m[c+4]*Y+m[c+8]*Z;g.p[o+c]=h;g.nn[o+c]=u;q+=u*u;if(h<b[c])b[c]=h;if(h>b[c+3])b[c+3]=h}
+    q=Math.sqrt(q)||1;for(let c=0;c<3;c++)g.nn[o+c]/=q}
+   for(let k=0;k<I.n;k+=3){g.i[t++]=v+I.a[k*I.st];g.i[t++]=v+I.a[(k+(cermin?2:1))*I.st];g.i[t++]=v+I.a[(k+(cermin?1:2))*I.st]}v+=P.n}}
+ const sk=2.46/(b[5]-b[2]),cx=(b[0]+b[3])/2,cz=(b[2]+b[5])/2,out=[];
+ for(const[id,g]of G){const p=g.p,n=g.nn;for(let o=0;o<p.length;o+=3){const x=p[o],z=p[o+2],nx=n[o];p[o]=-(z-cz)*sk;p[o+1]=(p[o+1]-b[1])*sk-.16;p[o+2]=(x-cx)*sk;n[o]=-n[o+2];n[o+2]=nx}
+  const f=J.materials[id]?.pbrMetallicRoughness?.baseColorFactor||[.5,.5,.5,1],w=new Uint8Array(g.nv*4);for(let v=0;v<g.nv;v++)for(let c=0;c<3;c++)w[v*4+c]=255*Math.pow(f[c],1/2.2);
+  out.push({m:mesh(p,n,w,g.i)});g.p=g.nn=g.i=g.l=null}
+ return out}
 const dasar=(x,z,yaw)=>M.chain(M.t(x,groundY(x,z),z),M.ry(yaw));
-const gambarV=(B,d)=>{for(const q of VR)draw(q.m,B,{tex:q.tex,tint:q.tint,spec:.2,shin:40,noShadow:d>14})};
+const gambarV=(B,d)=>{for(const q of VR)draw(q.m,B,{tex:q.tex,tint:q.tint,spec:.2,shin:40,noShadow:d>8})};
 const dekat=(x,z)=>Math.hypot(x-cam.tgt[0],z-cam.tgt[2]);
 function parkir(){if(!PARKIR){const a=onPath(14,ROAD_W/2+1.1);PARKIR=[{k:'v',x:a.x,z:a.z,yaw:a.yaw+.5}]}return PARKIR}
 const BGL={st:'naik',t:0,s:30,x:1e9,z:0,yaw:0,tunda:0};
@@ -763,10 +779,10 @@ function npcUpdate(dt){const N=BGL;N.t+=dt;
  else{N.yaw=angTo(N.yaw,Math.atan2(man.z-N.z,N.x-man.x),1-Math.exp(-dt*6));const a={x:N.x+Math.cos(N.yaw)*4.5*dt,z:N.z-Math.sin(N.yaw)*4.5*dt};tembok(a,.35);N.x=a.x;N.z=a.z;
   if(N.t>12){const q=N.s+PLEN/2,b=onPath(q,ROAD_W/4);if(Math.hypot(b.x-man.x,b.z-man.z)>50)Object.assign(N,{s:q,st:'naik',v:7,x:b.x,z:b.z,yaw:b.yaw})}}}
 function gambarNpc(t){const N=BGL,d=dekat(N.x,N.z);if(d>45)return;let B=dasar(N.x,N.z,N.yaw),p;const diam=idlePose(t);
- if(N.st==='naik'){ /* melambat: kaki kiri turun, menoleh ke pemain */
+ if(N.st==='naik'&&d<32){ /* melambat: kaki kiri turun, menoleh ke pemain */
   const k=clamp(1-(N.v??7)/1.5,0,1),dx=man.x-N.x,dz=man.z-N.z,c=Math.cos(N.yaw),s=Math.sin(N.yaw);B=M.mul(B,M.rx(-.06*k));gambarV(B,d);p=duduk();
   p.hip[1]+=Math.sin(clock*31)*.004*(1-k)-.05*k;p.side=-.06*k;p.fL=mix3(p.fL,[.08,ANK,-.46],k);p.kL=mix3(p.kL,[1,.1,-.4],k);p.hy=clamp(Math.atan2(-(dx*s+dz*c),dx*c-dz*s),-1.2,1.2)*k}
- else if(N.st==='jatuh'){const[m,l]=jatuhT(N),[X,Z]=lempar(N),f=clamp((N.t-m)/l,0,1),g=N.tunda?f*f:f,up=smooth(clamp((N.t-2.4)/.6,0,1)),r=g*(1-up),sisa=N.t-m-l,
+ else if(N.st==='naik')return;else if(N.st==='jatuh'){const[m,l]=jatuhT(N),[X,Z]=lempar(N),f=clamp((N.t-m)/l,0,1),g=N.tunda?f*f:f,up=smooth(clamp((N.t-2.4)/.6,0,1)),r=g*(1-up),sisa=N.t-m-l,
    y=Math.sin(PI*f)*(N.tunda?.3:1)+.18*r+(sisa>0?Math.abs(Math.sin(sisa*14))*.12*Math.max(0,1-sisa*3):0);
   B=M.chain(B,M.t(X*g,y,Z*g-up),M.ry(N.tunda?0:TAU*f),M.rx(-PI/2*r));
   const rebah={...diam,lean:0,hy:.35,hL:[0,1.3,-.78],hR:[.05,1.15,.72],fL:[0,ANK,-.26],fR:[.28,ANK+.25,.2]},
@@ -1163,7 +1179,7 @@ function scene(night){
  for(const p of STEAM.filter(p=>Math.hypot(p[0]-cam.tgt[0],p[2]-cam.tgt[2])<60))for(let i=0;i<8;i++){const k=(clock*.2+i/8)%1,r=.09+k*.4;draw(PUFF,M.mul(M.t(p[0]+Math.sin(clock+i*2.4)*k*.3+k*k*.6,p[1]+k*1.8,p[2]+Math.cos(clock*.8+i)*k*.25),M.s(r,r,r)),{alpha:Math.sin(k*PI)*.42,noShadow:1,soft:1,emis:.3,tint:[1.15,1.3,1.55]})}
  if(ptM&&PTAT){const[x,z,a]=PTAT,d=Math.hypot(x-cam.tgt[0],z-cam.tgt[2]);if(d<90)for(const q of ptM)draw(q.m,M.chain(M.t(x,.9,z),M.ry(a),M.s(2.5,2.5,2.5)),{cut:2,tex:q.tex,tint:q.tint,spec:.05,shin:12,noShadow:d>30});
   if(d<9&&!ptSeen){ptSeen=true;flash('Patung silat. Model: Yudianggara (CC BY 4.0)')}}
- drawBike(bike,night);drawNpc(t);
+ drawBike(bike,night);drawNpc(clock);
  const t=clock;
  if(man.state==='foot'){let p;if(act==='wave')p=wavePose(t);else if(act==='dance')p=dancePose(t);else if(act==='cheer')p=cheerPose(t);else p=idlePose(t);
   const g=smooth(clamp((man.spd||0)/1.4,0,1));if(g>.001){p=blendPose(p,gaitPose(man.ph,smooth(clamp((man.spd-3)/1.5,0,1))),g);p.side-=(man.turn||0)*.06*g}
@@ -1411,9 +1427,9 @@ window.claude?.hot?.snapshot?.(()=>({t:tsel}));
 const restore=d=>{if(d&&d.t!==undefined){tsel=d.t;timeUI()}};window.claude?.hot?.ready?window.claude.hot.ready(restore):restore(window.claude?.hot?.data);
 /* ===== LOBI. Ada data baru? Naikkan angka versi bagian yang berubah (atau tambah angka untuk part baru) ===== */
 const REPO='kzrizusmostore/kzrizusmo-simulator',CABANG='main'; /* semua file di folder assets ikut diunduh */
-const PUTAR={'honda_vario_150_0':180,'motor-matic':180,'patung_silat':0,'empang-pohon':0,'rumah-hutan':0,'bubur_ayam':0,'pohon1':0,'pohon2':0,'pohon3':0,'pohon4':0,...Object.fromEntries(BGN.map(b=>[b.n,b.putar||0]))}; /* derajat: ubah kalau arah model salah */
+const PUTAR={'motor-matic':180,'patung_silat':0,'empang-pohon':0,'rumah-hutan':0,'bubur_ayam':0,'pohon1':0,'pohon2':0,'pohon3':0,'pohon4':0,...Object.fromEntries(BGN.map(b=>[b.n,b.putar||0]))}; /* derajat: ubah kalau arah model salah */
 
-const KOTAK={'honda_vario_150_0':[[-1.23,-.16,-.44],[1.23,1.2,.44]],'motor-matic':[[-1.22,0,-.65],[1.22,1.34,.66]],'patung_silat':[[-.34,0,-.38],[.34,1,.38]],'empang-pohon':[[-8.23,0,-12.87],[16.55,9.29,11.55]],'rumah-hutan':[[-3.47,0,-4.5],[3.47,6.01,4.5]],'bubur_ayam':[[-.78,0,-1.61],[.78,2.81,1.61]],
+const KOTAK={'motor-matic':[[-1.22,0,-.65],[1.22,1.34,.66]],'patung_silat':[[-.34,0,-.38],[.34,1,.38]],'empang-pohon':[[-8.23,0,-12.87],[16.55,9.29,11.55]],'rumah-hutan':[[-3.47,0,-4.5],[3.47,6.01,4.5]],'bubur_ayam':[[-.78,0,-1.61],[.78,2.81,1.61]],
  'pohon1':[[-2.4,0,-2.4],[2.4,8.5,2.4]],'pohon2':[[-2,0,-2],[2,8,2]],'pohon3':[[-.81,0,-.46],[.81,1.7,.46]],'pohon4':[[-4.6,0,-4.6],[4.6,9.1,4.6]]}; /* pohon: yang dipakai hanya tingginya */
 for(const{n,uk:[w,t,d]}of BGN)KOTAK[n]=[[-w/2,0,-d/2],[w/2,t,d/2]];
 for(const k of KMB){PUTAR[k.n]=k.putar;KOTAK[k.n]=[[-k.t/2,0,-k.t/2],[k.t/2,k.t,k.t/2]]}
@@ -1620,7 +1636,7 @@ async function lobi(){const L=$('load');
     info.textContent='Menyiapkan '+n+'…';for(const d of a)blob.push(await isi(d));
     try{H[n]=await bacaGLB(await new Blob(blob).arrayBuffer(),n)}catch(e){if(!e.rusak){gagal.push(e.message);continue}
      for(const d of a){delete MEM[d.f];await gudang?.delete(kunci(d));punya.delete(d.f)}lukis();throw e}}
-   MOTOR=H['motor-matic'];VR=H['honda_vario_150_0']||[];{const a=bagianModel('tracey_gta_5');if(!a.length)gagal.push('tracey (tidak ada)');else try{const bl=[];for(const d of a)bl.push(await isi(d));TR=await bacaTracey(await new Blob(bl).arrayBuffer())}catch(e){gagal.push('tracey: '+e.message)}}ptM=H['patung_silat'];jhM=H['rumah-hutan'];grbM=H['bubur_ayam'];if(!grbM.length)lepasCol(GRB_COL);pondM.length=0;pondM.push(...H['empang-pohon']);
+   MOTOR=H['motor-matic'];{const a=bagianModel('honda_vario_150_0');if(!a.length)gagal.push('vario (tidak ada)');else try{const bl=[];for(const d of a)bl.push(await isi(d));VR=await bacaVario(await new Blob(bl).arrayBuffer())}catch(e){gagal.push('vario: '+e.message)}}{const a=bagianModel('tracey_gta_5');if(!a.length)gagal.push('tracey (tidak ada)');else try{const bl=[];for(const d of a)bl.push(await isi(d));TR=await bacaTracey(await new Blob(bl).arrayBuffer())}catch(e){gagal.push('tracey: '+e.message)}}ptM=H['patung_silat'];jhM=H['rumah-hutan'];grbM=H['bubur_ayam'];if(!grbM.length)lepasCol(GRB_COL);pondM.length=0;pondM.push(...H['empang-pohon']);
     bensinM=H['pohon3'];for(const b of BGN)b.m=H[b.n].length?H[b.n]:null;DINDING.length=0;for(const b of BGN){const P=b.m&&b.m.peta;if(!P||b.x===undefined)continue;
     b.peta=P;b.jari=Math.hypot(Math.max(-P.x0,P.x0+P.nx*P.s),Math.max(-P.z0,P.z0+P.nz*P.s));DINDING.push(b);lepasCol(new Set(b.titik))}if(BGN.some(b=>!b.m))for(const b of BGN){if(b.m||b.x===undefined)continue;const s=new Set([...BGN_COL].filter(c=>Math.hypot(c[0]-b.x,c[1]-b.z)<Math.hypot(b.uk[0],b.uk[2])/2+.1));lepasCol(s)}for(const P of POHON)if(H[P.nama].length&&!P.bagian)siapkanPohon(P,H[P.nama]);lepasPohon();
    {const a=bagianModel('pemulung-sampah');if(!a.length)gagal.push('pemulung-sampah (tidak ada)');else try{const bl=[];for(const d of a)bl.push(await isi(d));PML=await bacaPemulung(await new Blob(bl).arrayBuffer())}catch(e){gagal.push('pemulung-sampah: '+e.message)}}
