@@ -1753,7 +1753,7 @@ function efek(dt){
  FX.lambat=lerp(FX.lambat,lompat?.45:1,1-Math.exp(-dt*8));
  FX.zoom=lerp(FX.zoom,adegan?.82:1,1-Math.exp(-dt*3));
  $('app').classList.toggle('adegan',adegan)}
-for(const sisi of['top','bottom']){const d=document.createElement('div');d.className='pita';d.style[sisi]='0';$('app').appendChild(d)}
+for(const sisi of['top','bottom']){const d=document.createElement('div');d.className='pita';d.style[sisi]='0';document.getElementById('app').appendChild(d)}
 function camera(dt){const foot=man.state==='foot',base=CAMS[cam.sel][1],k=1-Math.exp(-dt*5);cam.idle+=dt;
  if(!foot&&!ptr.size&&cam.idle>2&&Math.abs(kendara().v)>1){cam.uaz=angTo(cam.uaz,0,1-Math.exp(-dt*3));cam.uel=lerp(cam.uel,0,1-Math.exp(-dt*2))}
  if(!foot){man.jalan=false;cam.heading=angTo(cam.heading,kendara().yaw,k);}
