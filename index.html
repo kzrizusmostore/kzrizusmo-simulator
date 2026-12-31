@@ -866,7 +866,7 @@ function setirKerbau(dt){const gas=Math.max(keys.up?1:0,joy.y),br=Math.max(keys.
 /* naik dari sisi terdekat pemain (man.sisi: -1 kiri, 1 kanan) */
 function naikKerbau(){const c=Math.cos(kb.yaw),n=Math.sin(kb.yaw);man.sisi=(man.x-kb.x)*n+(man.z-kb.z)*c<0?-1:1;man.kb=true;krb.lepas=true;kb.v=kb.steer=0;wStuck=0;walkTo='kerbau';act=null}
 const sisiKerbau=x=>kbW(x,man.sisi*(KS.hw+.45));
-function dudukKerbau(bonceng){const x=(bonceng?KS.xb:KS.xa)/BADAN,y=(bonceng?KS.yb+KS.db:KS.ya+KS.da)/BADAN+.1,w=KS.hw/BADAN+.08,tx=bonceng?KS.xa/BADAN-.1:x+.44,ty=bonceng?y+.24:y+.16,tz=bonceng?.18:.12;
+function dudukKerbau(bonceng){const x=(bonceng?KS.xb:KS.xa)/BADAN,y=(bonceng?KS.yb+KS.db:KS.ya+KS.da)/BADAN+.07,w=KS.hw/BADAN+.08,tx=bonceng?KS.xa/BADAN-.1:x+.44,ty=bonceng?y+.24:y+.16,tz=bonceng?.18:.12;
  return Object.assign(basePose(),{hip:[x,y,0],lean:bonceng?.12:.2,hp:-.12,hy:bonceng?0:kb.steer*.6,hL:[tx,ty,-tz],hR:[tx,ty,tz],fL:[x+.22,y-.66,-w],fR:[x+.22,y-.66,w],kL:[.5,.5,-1],kR:[.5,.5,1],eL:[-.4,-.6,-1],eR:[-.4,-.6,1]})}
 function poseKerbau(u,t,bonceng){const d=dudukKerbau(bonceng),s=man.sisi,[x,y]=d.hip,w=KS.hw/BADAN+.08,z=s*(KS.hw+.45)/BADAN;
  const awal=idlePose(t);for(const k of['hip','hL','hR','fL','fR'])awal[k]=add(awal[k],[x,0,z]);awal.hy=0;
