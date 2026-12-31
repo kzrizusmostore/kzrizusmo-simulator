@@ -466,7 +466,7 @@ const BGN=[
  {n:'old_japanese_store__lowpoly',uk:[3.4,6.8,3.57],s:674}];
 /* warung_nasi_padang: file asli .gltf + .bin + textures/ di assets/warung_nasi_padang/ (tidak dikonversi, hanya dirangkai di memori saat dimuat) */
 async function rangkaiGltf(folder){
- const ambil=async f=>{const di=daftar.filter(d=>polos(d.f.split('/')[1]||'')===polos(folder)),d=di.find(d=>d.f.split('/').slice(2).join('/')===f)||di.find(d=>d.f.split('/').pop()===f.split('/').pop());if(!d)throw Error('tidak ada assets/'+folder+'/'+f);return isi(d)};
+ const ambil=async f=>{const di=daftar.flatMap(d=>{const p=d.f.split('/'),i=p.slice(0,-1).findIndex(s=>polos(s)===polos(folder));return i<0?[]:[{d,r:p.slice(i+1).join('/')}]}),d=(di.find(x=>x.r===f)||di.find(x=>x.r.split('/').pop()===f.split('/').pop()))?.d;if(!d)throw Error('tidak ada assets/'+folder+'/'+f);return isi(d)};
  const J=JSON.parse(await(await ambil('scene.gltf')).text()),bin=new Uint8Array(await(await ambil(decodeURIComponent(J.buffers[0].uri))).arrayBuffer());
  for(const im of J.images||[])im.uri=URL.createObjectURL(await ambil(decodeURIComponent(im.uri)));
  let j=new TextEncoder().encode(JSON.stringify(J));const n=j.length+(4-j.length%4)%4,out=new Uint8Array(28+n+bin.length),dv=new DataView(out.buffer);
