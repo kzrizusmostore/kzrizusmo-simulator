@@ -1270,7 +1270,7 @@ async function bacaBertulang(buf,{tinggi,lewati,maksTekstur=0,kaki,diamRe,tambah
   if(k<.999)for(const c of diam.ch)(L[c.n]||(L[c.n]={}))[c.p]=ambil(c,td%diam.lama);
   if(k>.001)for(const c of jalan.ch){const o=L[c.n]||(L[c.n]={}),v=ambil(c,tj%jalan.lama);o[c.p]=o[c.p]?campur(o[c.p],v,k):v}
   for(const i of urut){const n=N[i],o=L[i];let l=n.matrix||trs(o?.translation||n.translation||[0,0,0],o?.rotation||n.rotation||[0,0,0,1],o?.scale||n.scale||[1,1,1]);const x=tambah?.get(i);if(x)l=M.mul(l,x);W[i]=induk[i]<0?l:M.mul(W[induk[i]],l);const g=ga&&kaki&&kaki.get(i);if(g)W[i]=g(W[i],ga,gf)}};
- const J=G.skins[0].joints,ibm=baca(G.skins[0].inverseBindMatrices),pal=[],parts=[],kaku=[];
+ const J=G.skins?G.skins[0].joints:[],ibm=G.skins?baca(G.skins[0].inverseBindMatrices):[],pal=[],parts=[],kaku=[];
  for(const i of urut){const nd=N[i];if(nd.mesh===undefined)continue;for(const pr of G.meshes[nd.mesh].primitives){
   if(lewati?.test(G.materials[pr.material]?.name||''))continue;
   const A=pr.attributes,p=baca(A.POSITION),n=baca(A.NORMAL),nv=p.length/3;let j,w;
@@ -1379,6 +1379,111 @@ function drawZombie(){if(!ZMB)return;const dt=clamp(clock-zmb.last,0,.05);zmb.la
  at(x,z,()=>{if(clock-zmb.up>=.032||clock<zmb.up){ZMB.pose(zmb.t,0,0);ZMB.kulit();zmb.up=clock}
  const T=M.chain(M.t(x,groundY(x,z)+.15*jt,z),M.ry(zmb.yaw),M.t(0,0,-.2*r),M.rx(-(1.5*jt+.2*r)),M.rz(Math.sin(ZH.hit*40)*.07*r),M.s(ZMB.sk,ZMB.sk,ZMB.sk),M.t(-ZMB.cx,-ZMB.y0,-ZMB.cz));
  for(const q of ZMB.parts)draw(q.m,T,{bones:PETID,tex:q.tex,cut:q.cut,spec:.05,shin:10})},2.5)}
+/* ===== Gerombolan zombie: 16 model oleh THEKICK34 (https://sketchfab.com/THEKICK34), CC BY 4.0. File asli dari assets/, tidak diubah.
+   tembok = tertancap di dinding samping rumah, bangkai = tergeletak di tanah, sisanya hidup: mengejar pemain, tidak menyerang.
+   t = tinggi (bangkai: panjang) dalam satuan game, laju = kecepatan kejar, klip = animasi bawaan (tanpa klip = gerak jalan buatan kode),
+   balik = model tertancap yang piringannya ada di sisi depan file, jadi diputar dulu,
+   cermin = nama tulang kiri/kanan di file terbalik, jadi arah depannya dibalik */
+const GRL_LIHAT=32,GRL_LEPAS=60,GRL_JARAK=1.4; /* mulai mengejar, berhenti mengejar, jarak berhenti di dekat pemain (m) */
+const GRL_TEMBOK=[{n:'impaled_lobotomy',t:2.25},{n:'edited_version_for_lobotomy',t:2.25,balik:true},{n:'brute_shotgun_death',t:2.4,balik:true}];
+const GRL_BANGKAI=[{n:'corpse_dante_beast',t:2.6}];
+/* urutan = urutan muncul di sepanjang jalan dari titik mulai */
+const GRL_HIDUP=[
+ {n:'mob_zombie_male_5',t:2.1,laju:1.7},
+ {n:'mob_zombie_1_female',t:2,laju:1.6},
+ {n:'fat_zombie_fps_creator',t:2.3,laju:.9,klip:'slow_z3.qc_skeleton|slow_z3.qc_skeleton',tempo:1},
+ {n:'marine_zombie_1_fps_creator',t:2.15,laju:2.2},
+ {n:'slowzombie2_fpsc',t:2.1,laju:1.1},
+ {n:'mobzombie6_fpsc',t:2.1,laju:2.9,klip:'run',diam:'none',tempo:1},
+ {n:'marine_zombie_2_fps_creator',t:2.15,laju:1.9},
+ {n:'mobzombie4',t:2,laju:2},
+ {n:'zombie_for_pack_21_fps_creator',t:2.1,laju:2.4,cermin:true},
+ {n:'marine_zombie_3',t:2.15,laju:2.5},
+ {n:'twitcher_fpsc',t:2.2,laju:3.3,klip:'run',diam:'idle',tempo:1.15,cermin:true},
+ {n:'marine_zombie_4',t:2.15,laju:1.6}];
+const GRL=[];
+/* tulang dikenali dari namanya (Bip01 / Bip001) */
+function grlTulang(H){const N=H.G.nodes,cari=re=>N.findIndex(n=>re.test(n.name||'')),o={};
+ for(const[k,re]of[['pinggang',/Spine(_|$)/i],['pahaL',/L[_ ]Thigh/],['pahaR',/R[_ ]Thigh/],['betisL',/L[_ ]Calf/],['betisR',/R[_ ]Calf/],['kakiL',/L[_ ]Foot/],['kakiR',/R[_ ]Foot/],
+  ['lenganL',/L[_ ]UpperArm/],['lenganR',/R[_ ]UpperArm/],['sikuL',/L[_ ]Forearm/],['sikuR',/R[_ ]Forearm/],['tanganL',/L[_ ]Hand/],['tanganR',/R[_ ]Hand/]])o[k]=cari(re);
+ return o}
+const grlPos=(H,i)=>[H.W[i][12],H.W[i][13],H.W[i][14]];
+/* arah depan model, dihitung dari letak paha kiri dan kanan */
+function grlDepan(H,B){return norm(cross([0,1,0],sub(grlPos(H,B.pahaR),grlPos(H,B.pahaL))))}
+/* putar satu tulang beserta semua anaknya di sekitar sendinya */
+function grlPutar(H,i,sumbu,sudut){const p=grlPos(H,i),R=M.chain(M.t(p[0],p[1],p[2]),M.axis(sumbu,sudut),M.t(-p[0],-p[1],-p[2]));
+ const jalan=k=>{H.W[k]=M.mul(R,H.W[k]);(H.G.nodes[k].children||[]).forEach(jalan)};jalan(i)}
+function grlArahkan(H,i,anak,arah){if(i<0||anak<0)return;const a=norm(sub(grlPos(H,anak),grlPos(H,i))),b=norm(arah),k=cross(a,b);
+ if(len(k)>1e-4)grlPutar(H,i,k,Math.acos(clamp(dot(a,b),-1,1)))}
+/* gerak jalan buatan kode: kaki mengayun bergantian, tangan terjulur ke depan. f = fase langkah, k = 0 diam .. 1 jalan */
+function grlLangkah(z,f,k,t){const{H,B,depan:d}=z,turun=[0,-1,0],poros=norm(cross(turun,d)),kanan=norm(cross(d,[0,1,0]));
+ H.pose(0,0,0);
+ if(B.pinggang>=0)grlPutar(H,B.pinggang,poros,-(.07+.13*k)+Math.sin(f*2)*.03*k);
+ for(const[sisi,ph]of[['L',f],['R',f+PI]]){const paha=B['paha'+sisi],betis=B['betis'+sisi],kaki=B['kaki'+sisi],samping=dot(norm(sub(grlPos(H,betis),grlPos(H,paha))),kanan),
+   a=Math.sin(ph)*.48*k,b=a-(.06+Math.max(0,Math.cos(ph))*.8)*k,arah=s=>add(add(mulS(turun,Math.cos(s)),mulS(d,Math.sin(s))),mulS(kanan,samping));
+  grlArahkan(H,paha,betis,arah(a));grlArahkan(H,betis,kaki,arah(b));grlPutar(H,kaki,poros,-b*.8);
+  const s=Math.sign(dot(sub(grlPos(H,B['lengan'+sisi]),grlPos(H,B.pinggang)),kanan))||1,ayun=Math.sin(t*2.1+ph)*.1,julur=z.julur*(.35+.65*Math.max(k,z.kejar?.85:0)),luar=mulS(kanan,s*.18);
+  grlArahkan(H,B['lengan'+sisi],B['siku'+sisi],add(add(mulS(d,julur),[0,-1+julur*.75+ayun*.5,0]),luar));
+  grlArahkan(H,B['siku'+sisi],B['tangan'+sisi],add(add(mulS(d,julur+.1),[0,-.9+julur*.95-ayun,0]),mulS(kanan,-s*.05)))}
+ /* kaki yang menapak tetap menyentuh tanah */
+ z.angkat=z.tapak-Math.min(grlPos(H,B.kakiL)[1],grlPos(H,B.kakiR)[1]);
+ H.kulit()}
+async function muatGerombolan(ambil,lapor,gagal){
+ const muat=async(d,jenis)=>{const a=bagianModel(d.n);if(!a.length){gagal.push(d.n+' (tidak ada)');return}lapor('Menyiapkan '+d.n+'…');
+  try{const bl=[];for(const f of a)bl.push(await ambil(f));const H=await bacaBertulang(await new Blob(bl).arrayBuffer(),{tinggi:d.t,maksTekstur:ZMB_TEKSTUR});GRL.push({...d,jenis,H})}catch(e){gagal.push(d.n+': '+e.message)}};
+ GRL.length=0;for(const d of GRL_TEMBOK)await muat(d,'tembok');for(const d of GRL_BANGKAI)await muat(d,'bangkai');for(const d of GRL_HIDUP)await muat(d,'hidup');
+ grlTempatkan()}
+function grlKosong(x,z,r){return Math.hypot(x-LAKE.x,z-LAKE.z)>LAKE.r+1+r&&!diBangunan(x,z)&&!COL.some(c=>Math.hypot(x-c[0],z-c[1])<c[2]+r)&&Math.abs(hill(x,z))<.6}
+function grlTitik(s0,sisi,jauh,r){for(let k=0;k<PLEN;k+=2)for(const u of[sisi,-sisi]){const q=onPath(s0+k,u*(ROAD_W/2+jauh));if(grlKosong(q.x,q.z,r))return q}return onPath(s0,sisi*(ROAD_W/2+jauh))}
+function grlTempatkan(){const awal=onPath(14,0),
+  rumah=RUMAH_PETA.filter(r=>r.roof.startsWith('rgb(')).sort((a,b)=>Math.hypot(a.x-awal.x,a.z-awal.z)-Math.hypot(b.x-awal.x,b.z-awal.z));
+ let nt=0,nb=0,nh=0;
+ for(const z of GRL){const H=z.H,lo=H.lo,hi=H.hi,cx=(lo[0]+hi[0])/2,cz=(lo[2]+hi[2])/2;
+  if(z.jenis==='tembok'){const r=rumah[nt++%rumah.length],c=Math.cos(r.yaw),n=Math.sin(r.yaw),
+     /* dinding samping yang menghadap ke arah titik mulai (dinding depan ada pintu dan jendela) */
+     s=(awal.x-r.x)*c-(awal.z-r.z)*n<0?-1:1,nx=s*c,nz=-s*n,hadap=Math.atan2(nx,nz);
+   z.x=r.x+nx*(r.w/2+.01);z.z=r.z+nz*(r.w/2+.01);
+   z.T=M.chain(M.t(z.x,.38,z.z),M.ry(hadap+(z.balik?PI:0)),M.s(H.sk,H.sk,H.sk),M.t(-cx,-lo[1],-(z.balik?hi[2]:lo[2])))}
+  else if(z.jenis==='bangkai'){const q=grlTitik(12+nb*30,nb%2?1:-1,2,1.4),sk=z.t/Math.max(hi[0]-lo[0],hi[2]-lo[2]);nb++;z.x=q.x;z.z=q.z;
+   z.T=M.chain(M.t(q.x,groundY(q.x,q.z),q.z),M.ry(q.yaw+.9),M.s(sk,sk,sk),M.t(-cx,-lo[1],-cz))}
+  else{const q=grlTitik(30+nh*16,nh%2?1:-1,1.3,.6);nh++;
+   z.x=q.x;z.z=q.z;z.yaw=q.yaw;z.cx=cx;z.cz=cz;z.y0=lo[1];z.sk=H.sk;z.f=nh*1.7;z.t0=nh*.37;z.kejar=false;z.gerak=0;z.macet=0;z.belok=0;z.sisiBelok=nh%2?1:-1;z.up=-1;z.angkat=0;z.julur=[1,.9,.75][nh%3];
+   z.B=grlTulang(H);
+   if(z.klip){H.klip(z.klip);H.pose(0,0,0)}
+   z.depan=mulS(grlDepan(H,z.B),z.cermin?-1:1);z.hadapModel=Math.atan2(z.depan[0],z.depan[2]);
+   z.tapak=Math.min(grlPos(H,z.B.kakiL)[1],grlPos(H,z.B.kakiR)[1]);z.kaki=(grlPos(H,z.B.pahaL)[1]-z.tapak)*H.sk;
+   if(!z.klip)grlLangkah(z,0,0,0);else H.kulit()}}}
+/* kejar pemain; berhenti di dekatnya (tidak menyerang) */
+function grlKejar(z,aku,dt){const dx=aku.x-z.x,dz=aku.z-z.z,d=Math.hypot(dx,dz)||1,dekat=man.state==='foot'?GRL_JARAK:GRL_JARAK+.6;
+ if(!z.kejar&&d<GRL_LIHAT)z.kejar=true;else if(z.kejar&&d>GRL_LEPAS)z.kejar=false;
+ const jalan=z.kejar&&d>dekat,ox=z.x,oz=z.z;
+ if(jalan){if(z.belok>0)z.belok-=dt;const a=Math.atan2(dx,dz)+(z.belok>0?z.sisiBelok*1.35:0),l=Math.min(z.laju*dt,d-dekat);z.x+=Math.sin(a)*l;z.z+=Math.cos(a)*l}
+ /* jangan menumpuk, jangan menembus pemain */
+ for(const q of GRL)if(q!==z&&q.jenis==='hidup')push(z,q.x,q.z,.85);
+ if(d<dekat)push(z,aku.x,aku.z,dekat-.2);
+ /* tidak menembus rintangan, bangunan, atau masuk danau */
+ for(const c of nearCol(z.x,z.z))push(z,c[0],c[1],c[2]+.3);
+ tembok(z,.35);push(z,LAKE.x,LAKE.z,LAKE.r+.4);
+ const maju=Math.hypot(z.x-ox,z.z-oz);
+ /* tertahan dinding: menyamping dulu, lalu kejar lagi */
+ if(jalan&&z.belok<=0){z.macet=maju<z.laju*dt*.35?z.macet+dt:0;if(z.macet>.5){z.macet=0;z.belok=1.1;z.sisiBelok=-z.sisiBelok}}
+ z.gerak=lerp(z.gerak,jalan?1:0,1-Math.exp(-dt*7));
+ z.f+=maju/Math.max(.5,z.kaki*1.85)*TAU;
+ if(z.kejar)z.yaw=angTo(z.yaw,jalan&&maju>.002?Math.atan2(z.x-ox,z.z-oz):Math.atan2(dx,dz),1-Math.exp(-dt*6))}
+let grlWaktu=0;
+function drawGerombolan(){if(!GRL.length)return;const dt=clamp(clock-grlWaktu,0,.1);grlWaktu=clock;const aku=man.state==='foot'?man:kendara();
+ for(const z of GRL){if(z.jenis==='hidup')grlKejar(z,aku,dt);
+  const d=Math.hypot(z.x-cam.tgt[0],z.z-cam.tgt[2]);if(d>70)continue;
+  const o=q=>({bones:PETID,tex:q.tex,cut:q.cut,spec:.05,shin:10,noShadow:d>30});
+  if(z.jenis!=='hidup'){at(z.x,z.z,()=>{for(const q of z.H.parts)draw(q.m,z.T,o(q))},3);continue}
+  at(z.x,z.z,()=>{
+   /* rig dihitung hanya yang terlihat; yang jauh lebih jarang, supaya ringan di HP */
+   if(clock-z.up>=(d<18?.032:.1)||clock<z.up){z.up=clock;
+    if(!z.klip)grlLangkah(z,z.f,z.gerak,clock+z.t0);
+    else{const jalan=z.gerak>.5,klip=jalan?z.klip:z.diam||z.klip;if(z.kini!==klip){z.H.klip(klip);z.kini=klip}
+     z.H.pose(jalan||z.diam?(clock+z.t0)*(jalan?z.tempo:1):0,0,0);z.H.kulit()}}
+   const H=z.H,T=M.chain(M.t(z.x,groundY(z.x,z.z),z.z),M.ry(z.yaw-z.hadapModel),M.s(z.sk,z.sk,z.sk),M.t(-z.cx,-z.y0+z.angkat,-z.cz));
+   for(const q of H.parts)draw(q.m,T,o(q))},2.5)}}
 /* Kambing & domba (CC BY 4.0, iRahulRajput) + kambing gunung (CC BY-NC 4.0, WildMesh 3D), Sketchfab. File asli dari assets/, tidak diubah.
    t = tinggi total (karakter 2,18), putar = derajat arah hadap, p = panjang/tinggi, berat = model sangat detail (hanya digambar dari dekat) */
 const KMB=[['alpine_ibex_goat_3d_model',1.7,0,1,true],['boer_goat__3d_model_free',1.35,0,1.35],['low_poly_curly_goat_3d_model_free',1.25,90,1],['shaggy_angora_goat',1.3,0,1.2,true],['wild_sheep_animal_3d_model_free',1.35,0,1.35]].map(([n,t,putar,p,berat])=>({n,t,putar,p,berat,m:null,col:new Set()}));
@@ -1716,7 +1821,7 @@ const PUFF=(()=>{const g=new Geo();g.ball([0,0,0],1,1,1,[206,180,140],8,6);retur
 const BIRD=(()=>{const g=new Geo();g.tri([.1,0,0],[-.12,0,0],[-.08,0,.55],[40,44,56]);return g.build()})();
 const WING=(()=>{const g=new Geo();g.quad([.08,0,0],[-.06,0,0],[-.1,0,.13],[.1,0,.15],[255,255,255]);return g.build()})();
 function scene(night){
- draw(world,null,{spec:.04,shin:8,env:1});if(Q()[3])draw(world.tuft,null,{env:1,noShadow:1});draw(lake,null,{water:1,noShadow:1,env:1});for(const[x,z,a]of JH_AT){const d=Math.hypot(x-cam.tgt[0],z-cam.tgt[2]);if(d<90)for(const q of jhM)draw(q.m,M.mul(M.t(x,0,z),M.ry(a)),{cut:2,tex:q.tex,tint:q.tint,noShadow:d>30,spec:.03,shin:8})}drawCats();drawPemulung();drawKerbau();drawKambing();drawZombie();drawRumah();drawGerobak();drawPohon();drawBensin();drawBangunan();for(const q of pondM)draw(q.m,null,{cut:1,tex:q.tex,tint:q.tint,noShadow:q.ns,spec:.02,shin:8});
+ draw(world,null,{spec:.04,shin:8,env:1});if(Q()[3])draw(world.tuft,null,{env:1,noShadow:1});draw(lake,null,{water:1,noShadow:1,env:1});for(const[x,z,a]of JH_AT){const d=Math.hypot(x-cam.tgt[0],z-cam.tgt[2]);if(d<90)for(const q of jhM)draw(q.m,M.mul(M.t(x,0,z),M.ry(a)),{cut:2,tex:q.tex,tint:q.tint,noShadow:d>30,spec:.03,shin:8})}drawCats();drawPemulung();drawKerbau();drawKambing();drawZombie();drawGerombolan();drawRumah();drawGerobak();drawPohon();drawBensin();drawBangunan();for(const q of pondM)draw(q.m,null,{cut:1,tex:q.tex,tint:q.tint,noShadow:q.ns,spec:.02,shin:8});
  for(const p of STEAM.filter(p=>Math.hypot(p[0]-cam.tgt[0],p[2]-cam.tgt[2])<60))for(let i=0;i<8;i++){const k=(clock*.2+i/8)%1,r=.09+k*.4;draw(PUFF,M.mul(M.t(p[0]+Math.sin(clock+i*2.4)*k*.3+k*k*.6,p[1]+k*1.8,p[2]+Math.cos(clock*.8+i)*k*.25),M.s(r,r,r)),{alpha:Math.sin(k*PI)*.42,noShadow:1,soft:1,emis:.3,tint:[1.15,1.3,1.55]})}
  if(ptM&&PTAT){const[x,z,a]=PTAT,d=Math.hypot(x-cam.tgt[0],z-cam.tgt[2]);if(d<90)for(const q of ptM)draw(q.m,M.chain(M.t(x,.9,z),M.ry(a),M.s(2.5,2.5,2.5)),{cut:2,tex:q.tex,tint:q.tint,spec:.05,shin:12,noShadow:d>30});
   if(d<9&&!ptSeen){ptSeen=true;flash('Patung silat. Model: Yudianggara (CC BY 4.0)')}}
@@ -2485,7 +2590,7 @@ async function simpanGame(){
  if(!await c.match(url)){const r=await fetch(url,{cache:'no-cache'});if(!r.ok)throw Error(r.status);await c.put(url,r)}
  return ok}
 async function lobi(){const L=$('load');
- L.innerHTML='<div id="lobi"><header><h1>kzrizusmo-simulator</h1><small></small></header><div class="isi"><ul></ul><p role="status"></p><div class="kredit">Pohon: vikanovia28, 00amza, TechArtBGN. Warung nasi padang: seenkonkgrng (Sketchfab, CC BY 4.0). Bensin eceran: solodevelopment97 (Sketchfab, CC BY 4.0). Kambing: iRahulRajput (CC BY 4.0), WildMesh 3D (CC BY-NC 4.0)</div></div><div class="aksi"><progress max="1" value="0"></progress><button id="lMain"></button><button id="lDemo">Demo tanpa unduh</button><button id="lHapus" hidden>Hapus data</button></div></div>';
+ L.innerHTML='<div id="lobi"><header><h1>kzrizusmo-simulator</h1><small></small></header><div class="isi"><ul></ul><p role="status"></p><div class="kredit">Pohon: vikanovia28, 00amza, TechArtBGN. Warung nasi padang: seenkonkgrng (Sketchfab, CC BY 4.0). Bensin eceran: solodevelopment97 (Sketchfab, CC BY 4.0). Kambing: iRahulRajput (CC BY 4.0), WildMesh 3D (CC BY-NC 4.0). Zombie: THEKICK34 (Sketchfab, CC BY 4.0)</div></div><div class="aksi"><progress max="1" value="0"></progress><button id="lMain"></button><button id="lDemo">Demo tanpa unduh</button><button id="lHapus" hidden>Hapus data</button></div></div>';
  const[ul,bar,info,btn,hapus,total]=['ul','progress','p','#lMain','#lHapus','small'].map(s=>L.querySelector(s)),punya=new Set();
  const mb=n=>(n/1048576).toFixed(1).replace('.',',');
  btn.disabled=true;btn.textContent='Memeriksa…';
@@ -2526,6 +2631,7 @@ async function lobi(){const L=$('load');
    {const a=bagianModel(KMB_GUNUNG);if(!a.length)gagal.push('kambing gunung (tidak ada)');else try{const bl=[];for(const d of a)bl.push(await isi(d));KBG=await bacaBertulang(await new Blob(bl).arrayBuffer(),{tinggi:KBG_TINGGI})}catch(e){gagal.push('kambing gunung: '+e.message)}}
    {const a=bagianModel('maple_lantern_house');if(!a.length||RH.x===undefined)gagal.push('rumah maple ('+(a.length?'tidak dapat tempat':'tidak ada')+')');else try{info.textContent='Menyiapkan rumah maple…';const bl=[];for(const d of a)bl.push(await isi(d));await muatRumah(await new Blob(bl).arrayBuffer())}catch(e){gagal.push('rumah maple: '+e.message)}}
    {const a=bagianModel('zombie');if(!a.length)gagal.push('zombie (tidak ada)');else try{const bl=[];for(const d of a)bl.push(await isi(d));ZMB=await bacaBertulang(await new Blob(bl).arrayBuffer(),{tinggi:ZMB_TINGGI,lewati:/tearline|occlusion/i,maksTekstur:ZMB_TEKSTUR})}catch(e){gagal.push('zombie: '+e.message)}if(!ZMB)lepasCol(ZMB_COL)}
+   await muatGerombolan(isi,t=>info.textContent=t,gagal);
    await Promise.all(imgTex.q||[]);
    if(gudang){const pakai=new Set(daftar.map(kunci));for(const r of await gudang.keys())if(!pakai.has(r.url))await gudang.delete(r)}
    update(.016);render(.016);gl.finish();
