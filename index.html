@@ -1372,13 +1372,16 @@ const ZMB_TITIK=(()=>{const off=-(Math.sign(LANE)||1)*(ROAD_W/2+2.6);let s=40;
 /* berdiri meraung di tepi jalan, menoleh ke pemain yang mendekat */
 function drawZombie(){if(!ZMB)return;const dt=clamp(clock-zmb.last,0,.05);zmb.last=clock;
  const{x,z,hadap}=ZMB_TITIK,aku=man.state==='foot'?man:kendara(),mau=Math.hypot(aku.x-x,aku.z-z)<9?Math.atan2(aku.x-x,aku.z-z):hadap;
- if(stopT<=0)zmb.t+=dt;ZH.hit+=dt;if(ZH.down>0&&(ZH.down-=dt)<=0)ZH.hp=20;
- const jt=ZH.down>0?smooth(Math.min(1,(5.8-ZH.down)/.45)*Math.min(1,ZH.down/.8)):0,r=Math.max(0,1-ZH.hit/.35)*ZH.kuat;
+ if(stopT<=0)zmb.t+=dt;ZH.hit+=dt;if(ZH.down>.8)ZH.down=Math.max(.8,ZH.down-dt);
+ const jt=ZH.down>0?1:0,u=5.8-ZH.down,r=jt?0:Math.max(0,1-ZH.hit/.35)*ZH.kuat;
  if(!jt||zmb.yaw===null)zmb.yaw=zmb.yaw===null?hadap:angTo(zmb.yaw,mau,1-Math.exp(-dt*3));
  if(Math.hypot(x-cam.tgt[0],z-cam.tgt[2])>60)return;
- at(x,z,()=>{if(clock-zmb.up>=.032||clock<zmb.up){ZMB.pose(zmb.t,0,0);ZMB.kulit();zmb.up=clock}
- const T=M.chain(M.t(x,groundY(x,z)+.15*jt,z),M.ry(zmb.yaw),M.t(0,0,-.2*r),M.rx(-(1.5*jt+.2*r)),M.rz(Math.sin(ZH.hit*40)*.07*r),M.s(ZMB.sk,ZMB.sk,ZMB.sk),M.t(-ZMB.cx,-ZMB.y0,-ZMB.cz));
- for(const q of ZMB.parts)draw(q.m,T,{bones:PETID,tex:q.tex,cut:q.cut,spec:.05,shin:10})},2.5)}
+ at(x,z,()=>{const o=zmb.o||(zmb.o={H:ZMB});
+ if(jt&&siapTulang(o)){if(!o.rebah&&(clock-zmb.up>=.032||clock<zmb.up)){poseMati(o,ZH.gaya,u,ZH.sisi);zmb.up=clock;if(u>=3)o.rebah=true}}
+ else if(clock-zmb.up>=.032||clock<zmb.up){ZMB.pose(zmb.t,0,0);ZMB.kulit();zmb.up=clock}
+ const T=M.chain(M.t(x,groundY(x,z),z),M.ry(zmb.yaw),M.t(0,0,-.2*r),jt?akarMati(ZH.gaya,u,ZH.sisi):M.rx(-.2*r),M.rz(Math.sin(ZH.hit*40)*.07*r),M.s(ZMB.sk,ZMB.sk,ZMB.sk),M.t(-ZMB.cx,-ZMB.y0+(jt&&o.B?o.angkat:0),-ZMB.cz));
+ const T2=jt?tempel(o,ZMB,T,groundY(x,z),u,fase(ZH.gaya,u)[1]):T;
+ for(const q of ZMB.parts)draw(q.m,T2,{bones:PETID,tex:q.tex,cut:q.cut,spec:.05,shin:10})},2.5)}
 /* ===== Gerombolan zombie: 16 model oleh THEKICK34 (https://sketchfab.com/THEKICK34), CC BY 4.0. File asli dari assets/, tidak diubah.
    tembok = tertancap di dinding samping rumah, bangkai = tergeletak di tanah, sisanya hidup: mengejar pemain, tidak menyerang.
    t = tinggi (bangkai: panjang) dalam satuan game; karakter utama = 1,76, zombie standar disamakan, yang besar (gemuk, brute, beast) sedikit di atasnya, laju = kecepatan kejar, klip = animasi bawaan (tanpa klip = gerak jalan buatan kode),
@@ -1389,22 +1392,22 @@ const GRL_TEMBOK=[{n:'impaled_lobotomy',hp:15,t:2.0},{n:'edited_version_for_lobo
 const GRL_BANGKAI=[{n:'corpse_dante_beast',hp:25,t:2.2}];
 /* urutan = urutan muncul di sepanjang jalan dari titik mulai */
 const GRL_HIDUP=[
- {n:'zombie_dog',hp:15,t:.8,laju:3.3,anjing:true},
- {n:'zombie_walk_test',hp:18,t:1.78,laju:.9,klip:'ANIMATION ZOMBIE',tempo:1,diTempat:true,tex:1024},
- {n:'zombie_david',hp:20,t:1.8,laju:1.5,tex:1024},
- {n:'horror_character',hp:25,t:1.9,laju:1.3,tex:1024,berat:true},
+ {n:'zombie_dog',hp:15,t:.8,laju:4.6,anjing:true},
+ {n:'zombie_walk_test',hp:18,t:1.78,laju:0.8,klip:'ANIMATION ZOMBIE',tempo:0.9,diTempat:true,tex:1024},
+ {n:'zombie_david',hp:20,t:1.8,laju:1.35,tex:1024},
+ {n:'horror_character',hp:25,t:1.9,laju:1.2,tex:1024,berat:true},
  {n:'mob_zombie_male_5',hp:15,t:1.79,laju:1.7},
  {n:'mob_zombie_1_female',hp:15,t:1.78,laju:1.6},
- {n:'fat_zombie_fps_creator',hp:25,t:1.95,laju:.9,klip:'slow_z3.qc_skeleton|slow_z3.qc_skeleton',tempo:1},
- {n:'marine_zombie_1_fps_creator',hp:20,t:1.76,laju:2.2},
- {n:'slowzombie2_fpsc',hp:15,t:1.78,laju:1.1},
- {n:'mobzombie6_fpsc',hp:18,t:1.85,laju:2.9,klip:'run',diam:'none',tempo:1},
+ {n:'fat_zombie_fps_creator',hp:25,t:1.95,laju:0.65,klip:'slow_z3.qc_skeleton|slow_z3.qc_skeleton',tempo:0.75},
+ {n:'marine_zombie_1_fps_creator',hp:20,t:1.76,laju:2.4},
+ {n:'slowzombie2_fpsc',hp:15,t:1.78,laju:1},
+ {n:'mobzombie6_fpsc',hp:18,t:1.85,laju:3.6,klip:'run',diam:'none',tempo:1.25},
  {n:'marine_zombie_2_fps_creator',hp:20,t:1.75,laju:1.9},
- {n:'mobzombie4',hp:15,t:1.78,laju:2},
- {n:'zombie_for_pack_21_fps_creator',hp:15,t:1.74,laju:2.4,cermin:true},
- {n:'marine_zombie_3',hp:20,t:1.76,laju:2.5},
- {n:'twitcher_fpsc',hp:18,t:1.92,laju:3.3,klip:'run',diam:'idle',tempo:1.15,cermin:true},
- {n:'marine_zombie_4',hp:20,t:1.75,laju:1.6}];
+ {n:'mobzombie4',hp:15,t:1.78,laju:2.1},
+ {n:'zombie_for_pack_21_fps_creator',hp:15,t:1.74,laju:3,cermin:true},
+ {n:'marine_zombie_3',hp:20,t:1.76,laju:2.7},
+ {n:'twitcher_fpsc',hp:18,t:1.92,laju:4.2,klip:'run',diam:'idle',tempo:1.45,cermin:true},
+ {n:'marine_zombie_4',hp:20,t:1.75,laju:1.5}];
 const GRL=[];
 /* tulang dikenali dari namanya (Bip01 / Bip001) */
 function grlTulang(H){const N=H.G.nodes,cari=re=>N.findIndex(n=>re.test(n.name||'')),o={};
@@ -1435,6 +1438,47 @@ function grlLangkah(z,f,k,t){const{H,B,depan:d}=z,turun=[0,-1,0],poros=norm(cros
 /* model asli: +z = atas, -y = depan. Kaki diagonal melangkah bergantian. */
 function anjingLangkah(z){for(const q of z.H.parts){const p=q.p,a=q.asli||(q.asli=p.slice());for(let i=0;i<p.length;i+=3){const w=Math.max(0,(45-a[i+2])/45),ph=z.f+((a[i+1]<0)!==(a[i]<0)?0:PI);
   p[i+1]=a[i+1]-Math.sin(ph)*18*w*z.gerak;p[i+2]=a[i+2]+Math.max(0,Math.cos(ph))*9*w*z.gerak}}z.H.kulit()}
+/* ===== animasi mati: u = detik sejak tumbang. Gaya dipilih dari bagian yang kena ===== */
+const tahap=(u,a,b)=>smooth(clamp((u-a)/b,0,1));
+const pilihGaya=(kepala,kaki)=>kepala?'kepala':kaki?'lutut':['belakang','lutut','putar'][Math.random()*3|0];
+/* p1 = reaksi kena, p2 = jatuh (makin cepat lalu memantul sedikit) */
+function fase(g,u){const[a,b]=g==='lutut'?[.95,.6]:g==='kepala'?[.18,.65]:[.4,.7],q=clamp((u-a)/b,0,1),t=u-a-b;
+ return[tahap(u,0,g==='kepala'?.16:.42),q*q-(t>0?Math.abs(Math.sin(t*15))*.08*Math.exp(-t*7):0)]}
+function akarMati(g,u,s){const p2=fase(g,u)[1];
+ return g==='lutut'?M.rx(1.57*p2):g==='putar'?M.chain(M.ry(s*2.5*tahap(u,0,1)),M.rz(s*1.57*p2)):M.rx(-1.57*p2)}
+function poseMati(o,g,u,s){const{H,B}=o,d=o.depan,kn=norm(cross(d,[0,1,0])),V=(a,b,c)=>add(add(mulS(kn,a),[0,b,0]),mulS(d,c)),[p1,p2]=fase(g,u),
+  kejang=u>1.2?Math.sin(u*26)*Math.exp(-(u-1.2)*2.4):0,lutut=g==='lutut'?p1*(1-p2):0,lipat=g==='lutut'?0:p1*.55*(1-p2)+p2*.12;
+ H.pose(0,0,0);
+ if(o.kep===undefined)o.kep=H.G.nodes.findIndex(n=>/(^|[ :_])Head(_\d+)?$/i.test(n.name||''));
+ grlPutar(H,B.pinggang,kn,g==='lutut'?-.6*lutut:g==='kepala'?.18*p1*(1-p2):.6*p1*(1-p2));
+ for(const S of['L','R']){const sg=dot(sub(grlPos(H,B['lengan'+S]),grlPos(H,B.pinggang)),kn)>0?1:-1,L=S==='L',beda=L?1:.5,a=lipat*beda+(L?kejang*.3:0),
+   paha=B['paha'+S],betis=B['betis'+S];
+  grlArahkan(H,paha,betis,V(sg*.09,-1,lutut*.3+a));grlArahkan(H,betis,B['kaki'+S],V(sg*.09,-1+lutut*.95,-lutut-a*.9));
+  const awal=V(sg*.18,-.25,1),[l1,l2,s1,s2]=
+   g==='belakang'?[V(sg*.75,.75,.35),V(sg,.45*beda,0),V(sg*.2,1,.45),V(sg*.5,1,0)]:
+   g==='kepala'?[V(sg*.45,-1,-.15),V(sg*.9,-.35*beda,0),V(sg*.25,-1,.1),V(sg*.8,-.1,.1)]:
+   g==='lutut'?[V(sg*.25,-1,.25*beda),V(sg*.8,.7,0),V(sg*.05,-1,.45),V(sg*.1,1,0)]:
+   L?[V(sg*.4,1,.25),V(0,.9,.6),V(0,1,.3),V(0,1,.1)]:[V(-sg*.8,-.2,.9),V(0,-.8,.6),V(-sg,.1,.5),V(0,-1,.2)];
+  grlArahkan(H,B['lengan'+S],B['siku'+S],mix3(mix3(awal,l1,p1),l2,p2));
+  grlArahkan(H,B['siku'+S],B['tangan'+S],add(mix3(mix3(awal,s1,p1),s2,p2),V(0,L?kejang*.5:0,0)))}
+ if(o.kep>=0)grlPutar(H,o.kep,kn,g==='kepala'?1.1*p1:g==='lutut'?-.75*p1*(1-p2*.6):.5*p1);
+ o.angkat=o.tapak-Math.min(...['kakiL','kakiR','betisL','betisR'].map(k=>grlPos(H,B[k])[1]));
+ H.kulit()}
+/* siapkan tulang untuk model yang tidak berjalan (dinding, bangkai, zombie lama) */
+function siapTulang(o){if(o.B!==undefined)return o.B;const H=o.H;H.pose(0,0,0);const B=grlTulang(H);o.B=Object.values(B).every(v=>v>=0)?B:null;
+ if(o.B){o.depan=grlDepan(H,B);o.tapak=Math.min(grlPos(H,B.kakiL)[1],grlPos(H,B.kakiR)[1])}return o.B}
+/* dinding & bangkai: kejang, lalu lemas (yang di dinding kepala dan tangannya terkulai) */
+function lemas(z,u){const B=siapTulang(z);if(!B)return;const H=z.H,d=z.depan,kn=norm(cross(d,[0,1,0])),p=tahap(u,.45,.9),getar=Math.exp(-u*2);
+ H.pose(0,0,0);
+ ['lenganL','lenganR','pahaL','pahaR','sikuL','sikuR'].forEach((k,i)=>grlPutar(H,B[k],d,Math.sin(u*27+i*1.7)*.4*getar));
+ if(z.jenis==='tembok'){for(const S of['L','R'])for(const[a,b]of[['lengan','siku'],['siku','tangan']]){const i=B[a+S],j=B[b+S];grlArahkan(H,i,j,mix3(norm(sub(grlPos(H,j),grlPos(H,i))),[0,-1,0],p))}
+  grlPutar(H,B.pinggang,kn,-.4*p)}
+ H.kulit()}
+/* tempelkan mayat ke tanah: cari titik terendah model (cukup 1 dari 8 titik) */
+function tempel(o,H,T,tanah,u,p2){if(u<3.2||o.alas===undefined){const Y=[];for(const q of H.parts){const a=q.op;for(let i=0;i<a.length;i+=24)Y.push(T[1]*a[i]+T[5]*a[i+1]+T[9]*a[i+2]+T[13])}
+  /* persentil 12, bukan titik terendah: ujung kaki/jari boleh terbenam supaya badan tidak melayang */
+  o.alas=tanah+.02-Float32Array.from(Y).sort()[Y.length*.18|0]}
+ return M.mul(M.t(0,o.alas*clamp(p2*1.4,0,1),0),T)}
 async function muatGerombolan(ambil,lapor,gagal){
  const muat=async(d,jenis)=>{const a=bagianModel(d.n);if(!a.length){gagal.push(d.n+' (tidak ada)');return}lapor('Menyiapkan '+d.n+'…');
   try{const bl=[];for(const f of a)bl.push(await ambil(f));const H=await bacaBertulang(await new Blob(bl).arrayBuffer(),{tinggi:d.t,maksTekstur:d.tex||ZMB_TEKSTUR,diTempat:d.diTempat});GRL.push({...d,jenis,H})}catch(e){gagal.push(d.n+': '+e.message)}};
@@ -1463,7 +1507,8 @@ function grlTempatkan(){const awal=onPath(14,0),
    if(!z.klip)grlLangkah(z,0,0,0);else H.kulit()}}}
 /* kejar pemain; berhenti di dekatnya (tidak menyerang) */
 function grlKejar(z,aku,dt){const dx=aku.x-z.x,dz=aku.z-z.z,d=Math.hypot(dx,dz)||1,dekat=man.state==='foot'?GRL_JARAK:GRL_JARAK+.6;
- if(!z.kejar&&d<GRL_LIHAT)z.kejar=true;else if(z.kejar&&d>GRL_LEPAS)z.kejar=false;
+ const peka=z.laju>=3?1.4:z.laju<=1.2?.7:1;
+ if(!z.kejar&&d<GRL_LIHAT*peka)z.kejar=true;else if(z.kejar&&d>GRL_LEPAS*peka)z.kejar=false;
  const jalan=z.kejar&&d>dekat,ox=z.x,oz=z.z;
  if(jalan){if(z.belok>0)z.belok-=dt;const a=Math.atan2(dx,dz)+(z.belok>0?z.sisiBelok*1.35:0),l=Math.min(z.laju*dt*(z.hit<.25?.4:1),d-dekat);z.x+=Math.sin(a)*l;z.z+=Math.cos(a)*l}
  /* jangan menumpuk, jangan menembus pemain */
@@ -1480,19 +1525,28 @@ function grlKejar(z,aku,dt){const dx=aku.x-z.x,dz=aku.z-z.z,d=Math.hypot(dx,dz)|
  if(z.kejar)z.yaw=angTo(z.yaw,jalan&&maju>.002?Math.atan2(z.x-ox,z.z-oz):Math.atan2(dx,dz),1-Math.exp(-dt*6))}
 let grlWaktu=0;
 function drawGerombolan(){if(!GRL.length)return;const dt=clamp(clock-grlWaktu,0,.1);grlWaktu=clock;const aku=man.state==='foot'?man:kendara();
- for(const z of GRL){z.hit+=dt;if(z.down>0&&(z.down-=dt)<=0){z.down=0;z.hp=z.max}
+ for(const z of GRL){z.hit+=dt;if(z.down>.8)z.down=Math.max(.8,z.down-dt);
   if(z.jenis==='hidup'&&!z.down)grlKejar(z,aku,dt);
   const jt=z.down>0?smooth(Math.min(1,(5.8-z.down)/.45)*Math.min(1,z.down/.8)):0,r=Math.max(0,1-z.hit/.3);
   const d=Math.hypot(z.x-cam.tgt[0],z.z-cam.tgt[2]);if(d>70)continue;
   const o=q=>({bones:PETID,tex:q.tex,cut:q.cut,spec:.05,shin:10,noShadow:d>30});
-  if(z.jenis!=='hidup'){const S=jt?M.chain(M.t(0,-jt*(z.jenis==='tembok'?z.t+.6:1.2),0),z.T):z.T;at(z.x,z.z,()=>{for(const q of z.H.parts)draw(q.m,S,o(q))},3);continue}
+  if(z.jenis!=='hidup'){let S=z.T;if(z.down){const u=5.8-z.down;if(!z.rebah&&clock-(z.up||0)>.04){z.up=clock;lemas(z,u);if(u>=3)z.rebah=true}
+    S=M.chain(M.t(0,z.jenis==='tembok'?-.38*tahap(u,.6,.6):Math.abs(Math.sin(u*14))*.2*Math.exp(-u*3),0),z.T)}
+   at(z.x,z.z,()=>{for(const q of z.H.parts)draw(q.m,S,o(q))},3);continue}
   at(z.x,z.z,()=>{
    /* rig dihitung hanya yang terlihat; yang jauh lebih jarang, supaya ringan di HP */
+   const u=5.8-z.down;
+   if(z.down&&!z.rebah&&clock-z.up>=(z.berat?.12:.03)){z.up=clock;
+    if(z.anjing){z.f=u*24;z.gerak=Math.max(0,1-u/2.2);anjingLangkah(z)}else poseMati(z,z.gaya,u,z.sisi);if(u>=3)z.rebah=true}
    if(!z.down&&(clock-z.up>=(z.berat?(d<18?.15:.4):d<18?.032:.1)||clock<z.up)){z.up=clock;
     if(z.anjing)anjingLangkah(z);else if(!z.klip)grlLangkah(z,z.f,z.gerak,clock+z.t0);
     else{const jalan=z.gerak>.5,klip=jalan?z.klip:z.diam||z.klip;if(z.kini!==klip){z.H.klip(klip);z.kini=klip}
      z.H.pose(jalan||z.diam?(clock+z.t0)*(jalan?z.tempo:1):0,0,0);z.H.kulit()}}
-   const H=z.H,T=M.chain(M.t(z.x,groundY(z.x,z.z)+.15*jt,z.z),M.ry(z.yaw),M.t(0,0,-.12*r),z.anjing?M.rz(1.5*jt):M.rx(-(1.5*jt+.12*r)),M.ry(-z.hadapModel),M.s(z.sk,z.sk,z.sk),M.t(-z.cx,-z.y0+z.angkat,-z.cz));
+   const H=z.H,[p1,p2]=z.down?fase('belakang',u):[0,0],
+    akar=!z.down?M.rx(-.12*r):z.anjing?M.rz(z.sisi*1.5*p2):akarMati(z.gaya,u,z.sisi),
+    naik=z.down&&z.anjing?Math.sin(p1*PI)*.35*(1-p2):0,
+    T0=M.chain(M.t(z.x,groundY(z.x,z.z)+naik,z.z),M.ry(z.yaw),M.t(0,0,z.down?0:-.12*r),akar,M.ry(-z.hadapModel),M.s(z.sk,z.sk,z.sk),M.t(-z.cx,-z.y0+z.angkat,-z.cz)),
+    T=z.down?tempel(z,H,T0,groundY(z.x,z.z),u,z.anjing?p2:fase(z.gaya,u)[1]):T0;
    for(const q of H.parts)draw(q.m,T,o(q))},2.5)}}
 /* Kambing & domba (CC BY 4.0, iRahulRajput) + kambing gunung (CC BY-NC 4.0, WildMesh 3D), Sketchfab. File asli dari assets/, tidak diubah.
    t = tinggi total (karakter 2,18), putar = derajat arah hadap, p = panjang/tinggi, berat = model sangat detail (hanya digambar dari dekat) */
@@ -1694,8 +1748,8 @@ function kenaZombie(c,x,y,z){let q=null,j=1e9;const fx=Math.cos(man.yaw),fz=-Mat
  if(!q)return;const k=c.akhir?2:c.jns?1.5:1,o=q.asli?ZH:q;
  o.hit=0;if(q.asli)ZH.kuat=k;stopT=.06;shk=TENANG?0:.07*k;bunyi(k>1?2:1);navigator.vibrate?.(22*k|0);
  for(let i=0;i<8*k;i++)dust.push({p:[x,y,z],v:[(Math.random()-.5)*2.6,Math.random()*1.8,(Math.random()-.5)*2.6],l:.35});
- ciprat([x,y,z],8*k|0);
- if((o.hp-=k)<=0){ciprat([x,y,z],22);geram(q,.35);SN.skor++;o.down=q.asli||o.max?5.8:4;flash('Zombie tumbang!')}}
+ const yk=q.anjing?Math.min(y,groundY(x,z)+.6):y;ciprat([x,yk,z],8*k|0,[Math.cos(man.yaw),0,-Math.sin(man.yaw)],besarDarah(q));
+ if((o.hp-=k)<=0){ciprat([x,yk,z],22,0,besarDarah(q));geram(q,.35);SN.skor++;o.down=5.8;o.gaya=pilihGaya();o.sisi=Math.random()<.5?-1:1;flash('Zombie tumbang!')}}
 function tampilCombo(dt,c){shk=Math.max(0,shk-dt*.5);if(!c&&comboT>0&&(comboT-=dt)<=0)combo=langkah=0;
  const v=c?100:Math.round(Math.max(0,comboT)*25)*5,k=v+':'+combo;if(k===tampilCombo.k)return;tampilCombo.k=k;
  $('cr').style.setProperty('--p',v);$('cn').textContent=combo>1?'COMBO x'+combo:''}
@@ -1920,7 +1974,7 @@ function drawTangan(){tembakan();gambarSasaran();if(!mataPertama())return;
  for(const q of X.h.parts)draw(q.m,B,{cut:2,tex:q.tex,spec:.1,shin:12,noShadow:1});efekTembak(K,X,B)}
 /* ===== sistem tembak: bukan kamera. Selagi senjata dipegang, pandangan jadi mata pertama untuk membidik ===== */
 const SN={on:false,picu:false,antri:false,sudah:false,tunggu:0,kilat:-9,kena:-9,bunuh:-9,sentak:0,isi:0,total:1,skor:0,fokus:false,t:0,ujung:null},PERCIK=[],BONEKA=[],AMUNISI={};
-const STAT={tangan:{dmg:1,jeda:.45,jarak:2.4},m4:{peluru:30,dmg:1,jeda:.11,auto:1,sebar:.012},vector:{peluru:33,dmg:.7,jeda:.07,auto:1,sebar:.022},mark23:{peluru:12,dmg:1.6,jeda:.26,sebar:.006}};
+const STAT={tangan:{dmg:1,jeda:.45,jarak:2.4},m4:{rekoil:.022,peluru:30,dmg:1.6,jeda:.11,auto:1,sebar:.012},vector:{rekoil:.014,peluru:33,dmg:1,jeda:.07,auto:1,sebar:.022},mark23:{rekoil:.055,peluru:12,dmg:3,jeda:.26,sebar:.006}};
 const sisaPeluru=()=>AMUNISI[jenis]??STAT[jenis].peluru;
 function isiUlang(){const w=STAT[jenis];if(!w.peluru||SN.isi>0||sisaPeluru()===w.peluru)return;const q=SENJATA[jenis].seg.reload;SN.isi=SN.total=q[2]-q[1];mulaiAksi('reload')}
 let dor=null;
@@ -1929,19 +1983,23 @@ function letup(){if(!soundOn||!au)return;const x=au.ctx;if(!dor){dor=x.createBuf
 /* sasaran: zombie asli kalau asetnya ada; kalau tidak (demo), 4 zombie contoh */
 const sasaran=()=>[...(ZMB?(ZH.down>0?[]:[{x:ZMB_TITIK.x,z:ZMB_TITIK.z,asli:1}]):SN.on?BONEKA.filter(z=>z.down<=0):[]),...GRL.filter(z=>z.x!==undefined&&!(z.down>0))];
 function sebarBoneka(z,i){const a=camYaw()+(i-1)*.2,r=8+i*2.5;return Object.assign(z,{x:man.x+Math.cos(a)*r,z:man.z-Math.sin(a)*r,hp:5,down:0,hit:9})}
+/* rekoil: tiap peluru mendorong bidikan ke atas (dan sedikit ke samping), halus dalam beberapa frame; tarik ke bawah untuk mengoreksi */
+function rekoil(dt){if(!(SN.naik>.0004)){SN.naik=0;return}const n=SN.naik*Math.min(1,dt*20);SN.naik-=n;cam.uel=clamp(cam.uel-n,-.8,.9);cam.uaz+=(Math.random()-.5)*n*.7}
 function tembak(){const w=STAT[jenis];
- if(w.peluru){if(sisaPeluru()<=0){isiUlang();return}AMUNISI[jenis]=sisaPeluru()-1;letup();SN.kilat=clock;SN.sentak=1;if(!TENANG)shk=Math.max(shk,.012);navigator.vibrate?.(15)}
+ if(w.peluru){if(sisaPeluru()<=0){isiUlang();return}AMUNISI[jenis]=sisaPeluru()-1;letup();SN.kilat=clock;SN.sentak=1;SN.naik=(SN.naik||0)+w.rekoil*(SN.fokus?.6:1);if(!TENANG)shk=Math.max(shk,.012);navigator.vibrate?.(15)}
  mulaiAksi('fire');
- const o=cam.eye,acak=()=>(Math.random()-.5)*(w.sebar||0)*(SN.fokus?.35:1),d=norm(add(norm(sub(cam.tgt,o)),[acak(),acak(),acak()]));let j=w.jarak||60,kena=null,kepala=false;
+ const o=cam.eye,acak=()=>(Math.random()-.5)*(w.sebar||0)*(SN.fokus?.35:1),d=norm(add(norm(sub(cam.tgt,o)),[acak(),acak(),acak()]));let j=w.jarak||60,kena=null,kepala=false,kaki=false;
  for(const z of sasaran()){if(z.jenis==='tembok'&&(o[0]-z.x)*z.nx+(o[2]-z.z)*z.nz<=0)continue;
   const bk=z.jenis==='bangkai',tg=bk?.8:z.t||1.85,rad=bk?1:z.jenis==='tembok'?.7:z.anjing?.55:z.n&&z.n.startsWith('fat')?.65:.5,
-   t=((z.x-o[0])*d[0]+(z.z-o[2])*d[2])/(d[0]*d[0]+d[2]*d[2]||1),y=o[1]+d[1]*t-groundY(z.x,z.z);
-  if(t>0&&t<j&&y>(bk?-.3:0)&&y<tg&&Math.hypot(o[0]+d[0]*t-z.x,o[2]+d[2]*t-z.z)<rad){j=t;kena=z;kepala=!bk&&y>tg*.8}}
+   t=((z.x-o[0])*d[0]+(z.z-o[2])*d[2])/(d[0]*d[0]+d[2]*d[2]||1),y=o[1]+d[1]*t-groundY(z.x,z.z)-(z.jenis==='tembok'?.38:0);
+  if(t>0&&t<j&&y>(bk?-.3:0)&&y<tg&&Math.hypot(o[0]+d[0]*t-z.x,o[2]+d[2]*t-z.z)<rad){j=t;kena=z;kepala=!bk&&y>tg*(z.anjing?.7:.8);kaki=!bk&&y<tg*(z.anjing?.4:.45)}}
  const tanah=d[1]<0?(o[1]-groundY(o[0],o[2]))/-d[1]:1e9,diTanah=!kena&&tanah<j;if(diTanah)j=tanah;
  SN.ujung=add(o,[d[0]*j,d[1]*j,d[2]*j]);
- if(kena)ciprat(SN.ujung,kepala?18:9);if(diTanah)kenaTanah(SN.ujung);
+ if(kena)ciprat(SN.ujung,kepala?15:kaki?6:9,d,besarDarah(kena));if(diTanah)kenaTanah(SN.ujung);
  if(kena){SN.kena=clock;const q=kena.asli?ZH:kena;q.hit=0;if(kena.asli)ZH.kuat=1;
-  if((q.hp-=w.dmg*(kepala?2:1))<=0){ciprat(SN.ujung,22);geram(kena,.35);SN.bunuh=clock;SN.skor++;q.down=kena.asli||q.max?5.8:4;flash(kepala?'Headshot! Zombie tumbang':'Zombie tumbang!')}}}
+  const luka=w.dmg*(kepala?3:kaki?.5:1);
+  EFK.push({jenis:'angka',p:SN.ujung,v:[(Math.random()-.5)*.6,1,(Math.random()-.5)*.6],hidup:.8,r:0,t:clock,teks:(kepala?'KEPALA ':kaki?'KAKI ':'')+'-'+String(+luka.toFixed(1)).replace('.',','),warna:kepala?'#ffd23f':kaki?'#b9c0c8':'#fff',px:kepala?19:14});
+  if((q.hp-=luka)<=0){ciprat(SN.ujung,22,0,besarDarah(kena));geram(kena,.35);SN.bunuh=clock;SN.skor++;q.down=5.8;q.gaya=pilihGaya(kepala,kaki);q.sisi=Math.random()<.5?-1:1;flash(kepala?'Headshot! Zombie tumbang':'Zombie tumbang!')}}}
 const APP=document.getElementById('app'),gaya=document.createElement('style');
 gaya.textContent=`#top{left:calc(var(--sl) + 106px)!important;right:auto!important}#panel{left:calc(var(--sl) + 106px)!important;right:auto!important}
 .tbk{position:absolute;z-index:4;border:1.5px solid #fff6;background:#10141ab3;color:#fff;font:700 10px system-ui;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none}
@@ -2007,14 +2065,18 @@ function tembakan(){const dt=clamp(clock-SN.t,0,.1),w=STAT[jenis];SN.t=clock;SN.
  const mati=clock-SN.bunuh<.45;tanda.style.opacity=mati||kena?1:0;tanda.style.color=mati?'#ff3b30':'#fff';tanda.style.transform=mati?'scale(1.5)':'';
  [...bidik.children].forEach((b,i)=>{const tegak=i<2,jauh=i%2?j:-j-9;b.style.cssText=tegak?`left:-1px;top:${jauh}px;width:2px;height:9px`:`top:-1px;left:${jauh}px;height:2px;width:9px`})}
 const titikPuff=(p,s,w,alpha)=>draw(PUFF,M.mul(M.t(...p),M.s(s,s,s)),{alpha,tint:w,emis:1,noShadow:1});
-function gambarSasaran(){for(const n of NODA){const u=clock-n.t;if(u>14)continue;const r=n.r*Math.min(1,.4+u*.8);
-  draw(PUFF,M.mul(M.t(n.x,groundY(n.x,n.z)+lapis(n.x,n.z)+.015,n.z),M.s(r,.008,r*.75)),{alpha:.8*Math.min(1,(14-u)/3),tint:[.15,0,.004],emis:1,noShadow:1})}
+function gambarSasaran(){for(const L of[NODA,BERCAK])for(const n of L){const u=clock-n.t;if(u<0||Math.abs(n.x-cam.eye[0])>45||Math.abs(n.z-cam.eye[2])>45)continue;
+  const r=n.r*(n.tumbuh?Math.min(1,.3+u*.14):Math.min(1,.7+u*3));draw(n.m,M.chain(M.t(n.x,n.y,n.z),M.ry(n.a),M.s(r*n.s,1,r)),{alpha:.93,emis:.2,noShadow:1})}
  for(let i=PERCIK.length;i--;){const q=PERCIK[i],u=clock-q.t;if(u>.35){PERCIK.splice(i,1);continue}titikPuff([q.p[0]+q.v[0]*u,q.p[1]+q.v[1]*u-3*u*u,q.p[2]+q.v[2]*u],(q.s||.045)*(1-u*2),q.w,.95)}
  if(ZMB||!SN.on)return;KUBUS=KUBUS||kubus();const dt=clamp(clock-(SN.z||0),0,.05);SN.z=clock;
- BONEKA.forEach((z,i)=>{z.hit+=dt;if(z.down>0&&(z.down-=dt)<=0)sebarBoneka(z,i);
+ BONEKA.forEach((z,i)=>{z.hit+=dt;if(z.down>.8)z.down=Math.max(.8,z.down-dt);
   const dx=man.x-z.x,dz=man.z-z.z,d=Math.hypot(dx,dz);if(z.down<=0&&d>1.4){z.x+=dx/d*.6*dt;z.z+=dz/d*.6*dt}
-  const jatuh=z.down>0?smooth(clamp((4-z.down)/.4,0,1)):0,ayun=Math.sin(clock*4+i)*.12,B=M.chain(M.t(z.x,groundY(z.x,z.z),z.z),M.ry(Math.atan2(dx,dz)),M.rx(-1.5*jatuh-(z.hit<.15?.15:0))),
+  const u=5.8-z.down,[p1,p2]=z.down?fase(z.gaya,u):[0,0],g=z.down?z.gaya:'',ayun=Math.sin(clock*4+i)*.12,B=M.chain(M.t(z.x,groundY(z.x,z.z),z.z),M.ry(Math.atan2(dx,dz)),z.down?akarMati(g,u,z.sisi):M.rx(z.hit<.15?-.15:0)),
    k=(x,y,zz,a,b,c,w)=>draw(KUBUS,M.chain(B,M.t(x,y,zz),M.s(a,b,c)),{tint:w,spec:.05,shin:8}),hijau=z.hit<.12?[.8,.1,.1]:[.22,.38,.16];
+  const tekuk=g==='lutut'?.35*p1:0,lepas=g==='kepala'?p1:0,sendi=(x,y,sudut,c)=>M.chain(B,M.t(x,y,0),M.rx(sudut),M.t(0,0,.3),M.s(.12,.12,.62));
+  if(z.down){k(-.13,.4-tekuk/2,tekuk,.18,.8-tekuk,.2,[.08,.09,.14]);k(.13,.4,-p1*.2,.18,.8,.2,[.08,.09,.14]);k(0,1.12-tekuk,0,.5,.65,.27,[.2,.14,.1]);
+   k(lepas*.5,1.65-tekuk+Math.sin(lepas*PI)*.5-p2*lepas*.3,-lepas*.6,.3,.34,.3,hijau);
+   for(const[x,arah]of[[-.32,1],[.32,g==='putar'?-1:1]])draw(KUBUS,sendi(x,1.33-tekuk,g==='lutut'?1.4*p1*(1-p2):-1.5*arah*p1,0),{tint:hijau,spec:.05,shin:8});return}
   k(-.13,.4,ayun,.18,.8,.2,[.08,.09,.14]);k(.13,.4,-ayun,.18,.8,.2,[.08,.09,.14]);k(0,1.12,0,.5,.65,.27,[.2,.14,.1]);k(0,1.65,0,.3,.34,.3,hijau);k(-.32,1.33,.3,.12,.12,.62,hijau);k(.32,1.33,.3,.12,.12,.62,hijau)})}
 function efekTembak(K,X,B){if(clock-SN.kilat>.06||!STAT[jenis].peluru)return;let m=[-.07,-.11,.92],p=K;
  if(X){let z=-1e9;for(const q of X.h.parts){const a=q.op;for(let i=0;i<a.length;i+=3)if(a[i+2]>z){z=a[i+2];m=[a[i],a[i+1],z]}}p=B}
@@ -2193,9 +2255,29 @@ function barNyawa(VP){for(const b of BAR.values())b.style.display='none';
 const EFK=[],NODA=[];let kanvasDarah=null;
 const acakV=(h,a,b)=>[(Math.random()-.5)*h,a+Math.random()*b,(Math.random()-.5)*h];
 function efekBaru(jenis,p,v,hidup,r){EFK.push({jenis,p,v,hidup,r,t:clock,s:Math.random()*TAU});if(EFK.length>260)EFK.shift()}
-function ciprat(p,n){for(let i=0;i<n*1.6;i++)efekBaru('tetes',p,acakV(3.4,-.2,2.8),.35+Math.random()*.35,.006+Math.random()*.016);
- for(let i=0;i<(n>15?5:2);i++)efekBaru('kabut',p,acakV(.7,-.1,.5),.35+Math.random()*.25,.1+Math.random()*.12);
- NODA.push({x:p[0]+(Math.random()-.5)*.6,z:p[2]+(Math.random()-.5)*.6,r:n>15?.55:.09+Math.random()*.13,t:clock});if(NODA.length>36)NODA.shift()}
+/* bercak permanen: 6 bentuk cipratan acak (gumpalan tengah + tetes & coretan di sekelilingnya) */
+const BERCAK=[];let BENTUK=null;
+function bentukDarah(){const p=[],n=[],c=[],ix=[],titik=(x,z,w)=>{p.push(x,0,z);n.push(0,1,0);c.push(...w,255);return p.length/3-1};
+ const gumpal=(cx,cz,r,sisi,acak,ar=0,panjang=1)=>{const o=titik(cx,cz,[88,0,2]),a=[],ca=Math.cos(ar),sa=Math.sin(ar);
+  for(let i=0;i<sisi;i++){const t=i/sisi*TAU,rr=r*(1-acak+Math.random()*acak*2)*(Math.random()<.1?1.45:1),u=Math.cos(t)*rr*panjang,v=Math.sin(t)*rr;a.push(titik(cx+u*ca-v*sa,cz+u*sa+v*ca,[140,3,5]))}
+  for(let i=0;i<sisi;i++)ix.push(o,a[(i+1)%sisi],a[i])};
+ gumpal(0,0,1,30,.28);
+ for(let i=0;i<16;i++){const t=Math.random()*TAU,d=1.15+Math.random()*1.3;gumpal(Math.cos(t)*d,Math.sin(t)*d,.04+Math.random()*.13,7,.25,t,i<6?2.8:1)}
+ return mesh(new Float32Array(p),new Float32Array(n),new Uint8Array(c),new Uint16Array(ix))}
+function noda(x,z,r,o={}){BENTUK||(BENTUK=Array.from({length:6},bentukDarah));const L=o.kecil?BERCAK:NODA;
+ if(!o.kecil&&!o.tumbuh){const q=L.find(q=>Math.hypot(q.x-x,q.z-z)<.3);if(q){q.r=Math.max(q.r,Math.min(o.maks||.75,q.r+.02*r/.18));return}}
+ L.push({x,z,r,y:groundY(x,z)+lapis(x,z)+.07+Math.random()*.012,a:o.a??Math.random()*TAU,s:o.s||1,tumbuh:o.tumbuh,m:BENTUK[Math.random()*6|0],t:clock+(o.tunda||0)});
+ if(L.length>(o.kecil?220:130))L.shift()}
+/* banyaknya darah per jenis: anjing sedikit, zombie gemuk/besar banyak */
+const besarDarah=t=>!t||t.asli?1:t.anjing?.35:/fat|brute|beast/.test(t.n||'')?2.1:t.berat?1.8:/marine|david/.test(t.n||'')?1.25:1;
+function ciprat(p,n,d,b=1){const ak=Math.sqrt(b);const dx=d?d[0]:0,dz=d?d[2]:0,tanah=groundY(p[0],p[2])+lapis(p[0],p[2]);
+ for(let i=0;i<n*2*b;i++){const v=acakV(3,-.2,2.6),maju=d?Math.random()*3:0;v[0]+=dx*maju;v[2]+=dz*maju;
+  const tl=(v[1]+Math.sqrt(v[1]*v[1]+19.6*Math.max(0,p[1]-tanah)))/9.8;efekBaru('tetes',p,v,tl,(.006+Math.random()*(i%7?.014:.032))*ak);
+  if(i<3)noda(p[0]+v[0]*tl,p[2]+v[2]*tl,(.035+Math.random()*.05)*b,{kecil:1,tunda:tl})}
+ for(let i=0;i<(n>15?6:3);i++)efekBaru('kabut',p,[dx+(Math.random()-.5)*.8,Math.random()*.5,dz+(Math.random()-.5)*.8],.3+Math.random()*.3,(.1+Math.random()*.13)*b);
+ if(n>15)noda(p[0],p[2],(.6+Math.random()*.2)*b,{tumbuh:1,tunda:.5});
+ else if(d)noda(p[0]+dx*.8,p[2]+dz*.8,(.13+Math.random()*.1)*b,{maks:.75*b,a:Math.atan2(-dz,dx),s:1.8,tunda:.3});
+ else noda(p[0],p[2],(.14+Math.random()*.1)*b,{maks:.75*b,tunda:.4})}
 function kenaTanah(p){for(let i=0;i<8;i++)efekBaru('bunga',p,acakV(4,.4,2.4),.12+Math.random()*.16,.006);
  for(let i=0;i<3;i++)efekBaru('debu',p,acakV(.6,.2,.6),.5+Math.random()*.3,.09)}
 const GRAV={tetes:4.9,selongsong:4.9,bunga:3,kabut:.3,asap:-.2};
@@ -2211,11 +2293,12 @@ function gambarFx(VP){if(!kanvasDarah){kanvasDarah=document.createElement('canva
   g.globalCompositeOperation=j==='api'||j==='jejak'||j==='bunga'?'lighter':'source-over';
   if(j==='jejak'){const a=pr(mix3(q.p,q.v,Math.max(0,f-.35))),b=pr(mix3(q.p,q.v,Math.min(1,f+.25)));if(a&&b){const c=g.createLinearGradient(a[0],a[1],b[0],b[1]);c.addColorStop(0,'rgba(255,160,40,0)');c.addColorStop(1,'rgba(255,240,190,.95)');garis(a,b,2,c)}continue}
   const pos=t=>[q.p[0]+q.v[0]*t,q.p[1]+q.v[1]*t-(GRAV[j]||0)*t*t,q.p[2]+q.v[2]*t],a=pr(pos(u));if(!a)continue;const[x,y,s]=a,o=1-f;
-  if(j==='tetes'||j==='bunga'){const b=pr(pos(Math.max(0,u-.035)));if(b)garis(b,a,clamp(q.r*s*2,1,9),j==='tetes'?`rgba(${i%3?118:70},0,5,${Math.min(1,o*2)})`:`rgba(255,${190+i%50},90,${o})`)}
+  if(j==='tetes'||j==='bunga'){const b=pr(pos(Math.max(0,u-.035)));if(b)garis(b,a,clamp(q.r*s*2,1,9),j==='tetes'?`rgb(${i%3?112:68},0,4)`:`rgba(255,${190+i%50},90,${o})`);if(b&&j==='tetes'&&q.r*s>2)garis(b,a,q.r*s*.5,'rgba(215,60,55,.55)')}
   else if(j==='kabut')bulat(x,y,Math.min(90,q.r*s*(1+f*2)),`rgba(125,4,8,${.75*o})`,'rgba(80,0,0,0)');
   else if(j==='asap')bulat(x,y,Math.min(70,q.r*s*(1+f*4)),`rgba(185,185,180,${.3*o})`,'rgba(160,160,155,0)');
   else if(j==='debu')bulat(x,y,Math.min(70,q.r*s*(1+f*2.5)),`rgba(150,122,88,${.55*o})`,'rgba(140,115,85,0)');
   else if(j==='selongsong'){const w=clamp(q.r*s,2,9);g.save();g.translate(x,y);g.rotate(q.s+u*22);g.fillStyle='#d6a23c';g.fillRect(-w,-w*.4,w*2,w*.8);g.fillStyle='#ffe6a0';g.fillRect(-w,-w*.4,w*2,w*.25);g.restore()}
+  else if(j==='angka'){g.font=`800 ${q.px}px system-ui`;g.textAlign='center';g.globalAlpha=Math.min(1,o*2);g.lineWidth=3;g.strokeStyle='#000c';g.strokeText(q.teks,x,y);g.fillStyle=q.warna;g.fillText(q.teks,x,y);g.globalAlpha=1}
   else{const R=Math.min(55,q.r*s);bulat(x,y,R*1.9,`rgba(255,140,30,${.65*o})`,'rgba(255,70,0,0)');g.fillStyle=`rgba(255,205,100,${o})`;g.beginPath();
    for(let n=0;n<14;n++){const sd=q.s+n*PI/7,rr=n%2?R*.3:R*(.8+((n*7)%5)*.16);g.lineTo(x+Math.cos(sd)*rr,y+Math.sin(sd)*rr)}g.fill();bulat(x,y,R*.55,'rgba(255,255,245,1)','rgba(255,230,150,0)')}}
  g.globalCompositeOperation='source-over'}
@@ -2235,7 +2318,7 @@ function render(dt){
  resize();const T=(sinema?FILM:TIMES)[tsel],k=1-Math.exp(-dt*3);for(const key of['top','hor','dir','sc','sl','as','ag'])env[key]=mix3(env[key],T[key],k);env.night=lerp(env.night,T.night,k);env.dir=norm(env.dir);
  camera(dt);if(mataPertama())lihatMata();
  let VP=M.mul(M.persp(2*Math.atan(Math.tan(23*PI/180)*LFR*FX.zoom*(SN.on&&SN.fokus?.65:1)),cv.width/cv.height,mataPertama()?.05:.15,JARAK),M.look(getarKam(cam.eye),getarKam(cam.tgt),[0,1,0]));
- LIHAT=planes(VP);barNyawa(VP);suasana();gambarFx(VP);
+ LIHAT=planes(VP);barNyawa(VP);suasana();rekoil(dt);gambarFx(VP);
  if(CEK)VP=M.mul(M.persp(PI/3,cv.width/cv.height,1,600),M.look(add(cam.tgt,[0,55,30]),cam.tgt,[0,1,0]));
  {const d=env.dir,[x,y,w]=[0,1,3].map(i=>VP[i]*d[0]+VP[4+i]*d[1]+VP[8+i]*d[2]),maju=norm(sub(cam.tgt,cam.eye));
   sunUV=w>.05?[x/w*.5+.5,y/w*.5+.5,smooth(clamp(dot(maju,d)*1.4,0,1))]:[.5,1.5,0]}DL=[];scene(env.night);drawTangan();
