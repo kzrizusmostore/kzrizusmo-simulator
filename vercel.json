@@ -1,0 +1,4 @@
+{
+  "buildCommand": "sed -i \"s/__WAKTU_DEPLOY__/$(date -u +%Y-%m-%dT%H:%M:%SZ)/\" index.html",
+  "outputDirectory": "."
+}
