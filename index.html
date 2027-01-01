@@ -1381,26 +1381,26 @@ function drawZombie(){if(!ZMB)return;const dt=clamp(clock-zmb.last,0,.05);zmb.la
  for(const q of ZMB.parts)draw(q.m,T,{bones:PETID,tex:q.tex,cut:q.cut,spec:.05,shin:10})},2.5)}
 /* ===== Gerombolan zombie: 16 model oleh THEKICK34 (https://sketchfab.com/THEKICK34), CC BY 4.0. File asli dari assets/, tidak diubah.
    tembok = tertancap di dinding samping rumah, bangkai = tergeletak di tanah, sisanya hidup: mengejar pemain, tidak menyerang.
-   t = tinggi (bangkai: panjang) dalam satuan game, laju = kecepatan kejar, klip = animasi bawaan (tanpa klip = gerak jalan buatan kode),
+   t = tinggi (bangkai: panjang) dalam satuan game; karakter utama = 1,76, zombie standar disamakan, yang besar (gemuk, brute, beast) sedikit di atasnya, laju = kecepatan kejar, klip = animasi bawaan (tanpa klip = gerak jalan buatan kode),
    balik = model tertancap yang piringannya ada di sisi depan file, jadi diputar dulu,
    cermin = nama tulang kiri/kanan di file terbalik, jadi arah depannya dibalik */
 const GRL_LIHAT=32,GRL_LEPAS=60,GRL_JARAK=1.4; /* mulai mengejar, berhenti mengejar, jarak berhenti di dekat pemain (m) */
-const GRL_TEMBOK=[{n:'impaled_lobotomy',t:2.25},{n:'edited_version_for_lobotomy',t:2.25,balik:true},{n:'brute_shotgun_death',t:2.4,balik:true}];
-const GRL_BANGKAI=[{n:'corpse_dante_beast',t:2.6}];
+const GRL_TEMBOK=[{n:'impaled_lobotomy',t:2.0},{n:'edited_version_for_lobotomy',t:1.87,balik:true},{n:'brute_shotgun_death',t:2.02,balik:true}];
+const GRL_BANGKAI=[{n:'corpse_dante_beast',t:2.2}];
 /* urutan = urutan muncul di sepanjang jalan dari titik mulai */
 const GRL_HIDUP=[
- {n:'mob_zombie_male_5',t:2.1,laju:1.7},
- {n:'mob_zombie_1_female',t:2,laju:1.6},
- {n:'fat_zombie_fps_creator',t:2.3,laju:.9,klip:'slow_z3.qc_skeleton|slow_z3.qc_skeleton',tempo:1},
- {n:'marine_zombie_1_fps_creator',t:2.15,laju:2.2},
- {n:'slowzombie2_fpsc',t:2.1,laju:1.1},
- {n:'mobzombie6_fpsc',t:2.1,laju:2.9,klip:'run',diam:'none',tempo:1},
- {n:'marine_zombie_2_fps_creator',t:2.15,laju:1.9},
- {n:'mobzombie4',t:2,laju:2},
- {n:'zombie_for_pack_21_fps_creator',t:2.1,laju:2.4,cermin:true},
- {n:'marine_zombie_3',t:2.15,laju:2.5},
- {n:'twitcher_fpsc',t:2.2,laju:3.3,klip:'run',diam:'idle',tempo:1.15,cermin:true},
- {n:'marine_zombie_4',t:2.15,laju:1.6}];
+ {n:'mob_zombie_male_5',t:1.79,laju:1.7},
+ {n:'mob_zombie_1_female',t:1.78,laju:1.6},
+ {n:'fat_zombie_fps_creator',t:1.95,laju:.9,klip:'slow_z3.qc_skeleton|slow_z3.qc_skeleton',tempo:1},
+ {n:'marine_zombie_1_fps_creator',t:1.76,laju:2.2},
+ {n:'slowzombie2_fpsc',t:1.78,laju:1.1},
+ {n:'mobzombie6_fpsc',t:1.85,laju:2.9,klip:'run',diam:'none',tempo:1},
+ {n:'marine_zombie_2_fps_creator',t:1.75,laju:1.9},
+ {n:'mobzombie4',t:1.78,laju:2},
+ {n:'zombie_for_pack_21_fps_creator',t:1.74,laju:2.4,cermin:true},
+ {n:'marine_zombie_3',t:1.76,laju:2.5},
+ {n:'twitcher_fpsc',t:1.92,laju:3.3,klip:'run',diam:'idle',tempo:1.15,cermin:true},
+ {n:'marine_zombie_4',t:1.75,laju:1.6}];
 const GRL=[];
 /* tulang dikenali dari namanya (Bip01 / Bip001) */
 function grlTulang(H){const N=H.G.nodes,cari=re=>N.findIndex(n=>re.test(n.name||'')),o={};
