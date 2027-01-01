@@ -1445,7 +1445,13 @@ function selesai(){HDP.status=1;let rekor=HDP.gel;try{rekor=Math.max(rekor,+loca
  const c=document.createElement('canvas');c.width=640;c.height=360;cipratLayar(c.getContext('2d'),14);
  d.style.cssText='position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;color:#cfc7b4;font:400 15px Georgia,serif;text-shadow:0 2px 8px #000;background:url('+c.toDataURL()+') center/100% 100%,radial-gradient(#1c0000ee,#000)';
  d.innerHTML='<div style="font-size:44px;letter-spacing:.22em;color:#9d1111">KAMU MATI</div><div>Bertahan sampai gelombang '+romawi(HDP.gel)+'. Terjauh: '+romawi(rekor)+'.</div><button style="margin-top:10px;font:400 16px Georgia,serif;letter-spacing:.08em;padding:11px 30px;border:1px solid #cfc7b488;background:#0009;color:#cfc7b4">Bangkit lagi</button>';
- d.onpointerdown=e=>e.stopPropagation();d.querySelector('button').onpointerup=e=>{e.stopPropagation();d.remove();HDP.gel=1;mulaiLagi(100)};$('app').appendChild(d)}
+ d.onpointerdown=e=>e.stopPropagation();d.querySelector('button').onpointerup=e=>{e.stopPropagation();d.remove();HDP.gel=1;keJalan();mulaiLagi(100)};$('app').appendChild(d)}
+/* anti terjebak: telusuri ruang kosong dari posisi pemain; kalau tidak bisa keluar sejauh 14 m berarti terkurung */
+function terkurung(x,z){const S=.25,q=[[0,0]],ada=new Set(['0,0']);for(let n=0;n<q.length;n++){const[i,j]=q[n];if(Math.hypot(i,j)*S>14)return false;
+ for(const[a,b]of[[i+1,j],[i-1,j],[i,j+1],[i,j-1]]){const k=a+','+b;if(ada.has(k))continue;ada.add(k);if(!tembok({x:x+a*S,z:z+b*S,y:0},.22))q.push([a,b])}}return true}
+function keJalan(){let t=onPath(14,0);for(let d=18;d<PLEN&&terkurung(t.x,t.z);d+=4)t=onPath(d,0);
+ Object.assign(man,{x:t.x,z:t.z,y:undefined,gy:undefined});if(man.state==='ride'&&!man.kb){bike.x=t.x;bike.z=t.z;bike.v=0}walkTo=false}
+function bebaskan(){if(man.state!=='foot'||!(rhDalam(man.x,man.z,1.5)||DINDING.some(b=>Math.hypot(man.x-b.x,man.z-b.z)<b.jari)))return;if(terkurung(man.x,man.z)){keJalan();flash('Dipindahkan ke jalan')}}
 function mulaiLagi(hp){HDP.hp=hp;HDP.status=0;HDP.kena=-9;P3K.length=0;zmb.jatuh=false;
  for(const z of GRL){z.rebah=false;z.up=-1;z.down=0;z.serang=0;z.kini=null;z.gerak=0;z.jatuh=false;z.marah=-99;
   if(z.anjing)anjingLangkah(z);else{z.H.pose(0,0,0);z.H.kulit()}}
@@ -2963,6 +2969,21 @@ pbC.addEventListener('pointerup',e=>{const a=pbAwal;pbAwal=null;if(!a||DEMO)retu
 const pbGeser=e=>pbZum(PB.min*(PB.max/PB.min)**clamp(1-pbTitik(e,pbG)[1]/pbG.clientHeight,0,1));
 pbG.addEventListener('pointerdown',e=>{pbG.setPointerCapture(e.pointerId);pbGeser(e)});
 pbG.addEventListener('pointermove',e=>{if(pbG.hasPointerCapture(e.pointerId))pbGeser(e)});
+/* ===== teleport: ketuk peta besar, lalu tombol "Teleport ke sini" ===== */
+const pbT=document.createElement('button');let pbTuju=null,pbMulai=null;pbT.textContent='📍 Teleport ke sini';pbT.hidden=true;
+PBEl.appendChild(pbT);
+pbT.style.cssText='position:absolute;left:8px;top:8px;width:auto;height:40px;padding:0 14px;border:0;border-radius:10px;background:#ff7a2f;color:#17151c;font:700 14px system-ui,sans-serif';
+PT2.addEventListener('pointerdown',()=>{pbT.hidden=true});
+pbC.addEventListener('pointerdown',e=>{pbMulai=pbJari.size===1?pbTitik(e,pbC):null});
+pbC.addEventListener('pointerup',e=>{const a=pbMulai;pbMulai=null;if(!a)return;const p=pbTitik(e,pbC);if(Math.hypot(p[0]-a[0],p[1]-a[1])>8)return;
+ pbTuju=[PB.x+(p[0]-pbC.clientWidth/2)/PB.s,PB.z+(p[1]-pbC.clientHeight/2)/PB.s];pbT.hidden=false});
+pbT.onclick=()=>{if(!pbTuju)return;if(!(man.state==='foot'||man.state==='ride'&&!man.kb)){flash('Teleport hanya saat jalan kaki atau naik motor');return}
+ const[tx,tz]=pbTuju;let t=null;
+ /* titik terdekat dari ketukan yang tidak terkurung */
+ for(let r=0;r<=15&&!t;r+=1.5)for(let i=0,n=r?8:1;i<n;i++){const x=tx+Math.cos(i*TAU/n)*r,z=tz+Math.sin(i*TAU/n)*r;if(!terkurung(x,z)){t={x,z};break}}
+ if(!t){flash('Tempat itu tertutup, pilih titik lain');return}
+ Object.assign(man,{x:t.x,z:t.z,y:undefined,gy:undefined});if(man.state==='ride'){bike.x=t.x;bike.z=t.z;bike.v=0}walkTo=false;
+ pbT.hidden=true;PBEl.hidden=true;if(!DEMO)simpanPosisi()};
 /* ===== klakson ===== */
 let hc=null,hn=null;
 const diam=()=>{if(!hn)return;hn.g.gain.setTargetAtTime(0,hc.currentTime,.02);for(const o of hn.o)o.stop(hc.currentTime+.15);hn=null};
@@ -2983,7 +3004,7 @@ async function simpanGame(){
  if(!await c.match(url)){const r=await fetch(url,{cache:'no-cache'});if(!r.ok)throw Error(r.status);await c.put(url,r)}
  return ok}
 /* ===== posisi terakhir karakter dan semua motor diingat di perangkat ===== */
-const KUNCI_POS='matikPosisi1';
+const KUNCI_POS='matikPosisi2';
 function simpanPosisi(){try{let x=man.x,z=man.z,y=man.y;
  if(man.state!=='foot'){const m=man.kb?kbW(0,1.2):local([0,0,-.75]);x=m[0];z=man.kb?m[1]:m[2];y=null}
  const motor=q=>({k:q.k||'m',x:q.x,z:q.z,yaw:q.yaw,r:q.rebah?1:0});
@@ -2993,7 +3014,7 @@ function muatPosisi(){try{const d=JSON.parse(localStorage.getItem(KUNCI_POS));if
  if(sah(d.b))pasang(d.b);
  if(Array.isArray(d.p))PARKIR=d.p.filter(sah).map(q=>({k:q.k,x:q.x,z:q.z,yaw:q.yaw,rebah:q.r?-1:0}));
  const[x,z,yaw,y]=d.o;if([x,z,yaw].every(Number.isFinite))Object.assign(man,{x,z,yaw,y:Number.isFinite(y)?y:undefined,gy:undefined})}catch(e){}}
-function ingatPosisi(){muatPosisi();setInterval(simpanPosisi,2000);addEventListener('pagehide',simpanPosisi);document.addEventListener('visibilitychange',()=>{if(document.hidden)simpanPosisi()})}
+function ingatPosisi(){muatPosisi();setInterval(()=>{bebaskan();simpanPosisi()},2000);addEventListener('pagehide',simpanPosisi);document.addEventListener('visibilitychange',()=>{if(document.hidden)simpanPosisi()})}
 async function lobi(){const L=$('load');
  L.innerHTML='<div id="lobi"><header><h1>kzrizusmo-simulator</h1><small></small></header><div class="isi"><ul></ul><p role="status"></p><div class="kredit">Pohon: vikanovia28, 00amza, TechArtBGN. Warung nasi padang: seenkonkgrng (Sketchfab, CC BY 4.0). Bensin eceran: solodevelopment97 (Sketchfab, CC BY 4.0). Kambing: iRahulRajput (CC BY 4.0), WildMesh 3D (CC BY-NC 4.0). Zombie: THEKICK34 (Sketchfab, CC BY 4.0). Zombie Dog: Long Nguyễn (CC BY 4.0). Zombie Walk Test: OSCAR CREATIVO (CC BY 4.0). Horror Character: Nimshinz (CC BY 4.0). Zombie: David Glynch (Sketchfab Standard)</div></div><div class="aksi"><progress max="1" value="0"></progress><button id="lMain"></button><button id="lDemo">Demo tanpa unduh</button><button id="lHapus" hidden>Hapus data</button></div></div>';
  const[ul,bar,info,btn,hapus,total]=['ul','progress','p','#lMain','#lHapus','small'].map(s=>L.querySelector(s)),punya=new Set();
