@@ -313,24 +313,81 @@ function imgTex(src,unit){const t=gl.createTexture(),im=new Image();gl.activeTex
    File di assets/ TIDAK diubah. Yang dibatasi hanya salinan gambar di memori grafis HP.
    Masih keluar sendiri? turunkan angka HP (1024 dan 512) di bawah jadi setengahnya. Mau lebih tajam (HP kuat)? naikkan jadi 2048. */
 const aman=()=>{try{localStorage.removeItem('matikUji')}catch(e){}};
-try{if(+localStorage.getItem('matikRes3')>4){if(localStorage.getItem('matikUji'))localStorage.setItem('matikRes3',1);else localStorage.setItem('matikUji',1)}}catch(e){}
-addEventListener('pagehide',aman);document.addEventListener('visibilitychange',()=>{if(document.hidden)aman()});
+/* kalau sesi lalu mati di mode tajam: anggaran memori diperkecil, pilihan pemain tetap */
+let HEMAT=1;const hemat=()=>{HEMAT=Math.max(.25,HEMAT*.6);try{localStorage.setItem('matikHemat',HEMAT)}catch(e){}};
+try{HEMAT=+localStorage.getItem('matikHemat')||1;if(localStorage.getItem('matikUji'))hemat()}catch(e){}
+aman();addEventListener('pagehide',aman);document.addEventListener('visibilitychange',()=>{if(document.hidden)aman()});
 /* batas tekstur mengikuti tingkat kualitas yang dipilih (5 = Ultra, 6 = Super, 7 = Full) */
 /* pengaturan render kustom: d=resolusi, a=anti-aliasing, s=bayangan, j=jarak pohon detail, t=tekstur */
 const RD={d:2,a:4,s:1,j:32,t:0};try{Object.assign(RD,JSON.parse(localStorage.getItem('matikRender')))}catch(e){}
 const tingkatDari=r=>r===8?RD.t:r>4?r:0;
-const TINGKAT=(()=>{try{return tingkatDari(+localStorage.getItem('matikRes3')||0)}catch(e){return 0}})(),
- BATAS_T={5:[2048,1024],6:[4096,2048],7:[16384,16384]}[TINGKAT],BATAS_GPU=gl.getParameter(gl.MAX_TEXTURE_SIZE);
-const HP_SENTUH=matchMedia('(pointer:coarse)').matches,MAKS_TEKSTUR=Math.min(BATAS_GPU,BATAS_T?BATAS_T[0]:HP_SENTUH?1024:2048),/* motor & karakter */
- MAKS_LATAR=Math.min(BATAS_GPU,BATAS_T?BATAS_T[1]:HP_SENTUH?512:2048),/* bangunan, pohon, hewan, rumah */
- TEKS=new WeakMap();
-/* gambar yang sama dalam satu model hanya dimuat sekali, lalu salinan sementaranya langsung dibuang */
+let TINGKAT=(()=>{try{return tingkatDari(+localStorage.getItem('matikRes3')||0)}catch(e){return 0}})();
+const BATAS_GPU=gl.getParameter(gl.MAX_TEXTURE_SIZE),HP_SENTUH=matchMedia('(pointer:coarse)').matches,
+ MAKS_TEKSTUR=Math.min(BATAS_GPU,HP_SENTUH?1024:2048),MAKS_LATAR=Math.min(BATAS_GPU,HP_SENTUH?512:2048),TEKS=new WeakMap(),
+ REK=new Map(),ETC=gl.getExtension('WEBGL_compressed_texture_etc'),RAM=navigator.deviceMemory||4,
+ ANGGARAN=(HP_SENTUH?(RAM>=8?550:RAM>=4?380:220):1200)*1048576;
+/* catat tekstur mana yang sedang tampil di layar */
+const ikat=gl.bindTexture.bind(gl);gl.bindTexture=(g,t)=>{const r=REK.get(t);if(r)r.pakai=performance.now();ikat(g,t)};
+/* kompresor ETC (di Worker): ukuran tetap, memori 8x lebih kecil. Gambar transparan tidak dikompres */
+function pekerja(){
+ const T=[2,8,5,17,9,29,13,42,18,60,24,80,33,106,47,183];
+ function etc(d,w,h){const bw=w+3>>2,bh=h+3>>2,o=new Uint8Array(bw*bh*8),P=new Int32Array(48),n=new Float32Array(16);let p=0;
+  for(let y0=0;y0<bh*4;y0+=4)for(let x0=0;x0<bw*4;x0+=4,p+=8){
+   const q=[0,0,0,0,0,0,0,0,0,0,0,0];
+   for(let k=0;k<16;k++){const x=k>>2,y=k&3,j=(Math.min(h-1,y0+y)*w+Math.min(w-1,x0+x))*4;for(let c=0;c<3;c++){const v=P[k*3+c]=d[j+c];q[(x>>1)*3+c]+=v/8;q[6+(y>>1)*3+c]+=v/8}}
+   const beda=i=>Math.abs(q[i]-q[i+3])+Math.abs(q[i+1]-q[i+4])+Math.abs(q[i+2]-q[i+5]),f=beda(6)>beda(0)?1:0,a=q.slice(f*6,f*6+6),sub=k=>f?(k&3)>>1:k>>3;
+   let c=a.map(v=>Math.round(v*31/255));const D=[0,1,2].every(i=>{const e=c[i+3]-c[i];return e>=-4&&e<=3});
+   if(!D)c=a.map(v=>Math.round(v*15/255));
+   const B=c.map(v=>D?v<<3|v>>2:v*17),tb=[0,0];
+   for(let k=0;k<16;k++){const s=sub(k)*3;n[k]=(P[k*3]-B[s]+P[k*3+1]-B[s+1]+P[k*3+2]-B[s+2])/3}
+   for(let s=0;s<2;s++){let min=1e12;for(let t=0;t<8;t++){let e=0;const u=T[t*2],v=T[t*2+1];for(let k=0;k<16;k++)if(sub(k)===s){const m=Math.abs(n[k]),z=m-(m>(u+v)/2?v:u);e+=z*z}if(e<min){min=e;tb[s]=t}}}
+   let hi=0,lo=0;for(let k=0;k<16;k++){const t=tb[sub(k)];if(n[k]<0)hi|=1<<k;if(Math.abs(n[k])>(T[t*2]+T[t*2+1])/2)lo|=1<<k}
+   for(let i=0;i<3;i++)o[p+i]=D?c[i]<<3|(c[i+3]-c[i]&7):c[i]<<4|c[i+3];
+   o[p+3]=tb[0]<<5|tb[1]<<2|(D?2:0)|f;o[p+4]=hi>>8;o[p+5]=hi;o[p+6]=lo>>8;o[p+7]=lo}
+  return o}
+ onmessage=async e=>{try{let{blob,w,h}=e.data;const b=await createImageBitmap(blob,{resizeWidth:w,resizeHeight:h,resizeQuality:'high'}),g=new OffscreenCanvas(w,h).getContext('2d',{willReadFrequently:true});
+  g.drawImage(b,0,0);b.close();let d=g.getImageData(0,0,w,h).data;
+  for(let i=3;i<d.length;i+=4)if(d[i]<250)return postMessage(null);
+  const L=[];for(;;){L.push({w,h,d:etc(d,w,h)});if(w===1&&h===1)break;
+   const W=Math.max(1,w>>1),H=Math.max(1,h>>1),m=new Uint8Array(W*H*4);
+   for(let y=0;y<H;y++)for(let x=0;x<W;x++)for(let c=0;c<4;c++){const y1=Math.min(h-1,y*2+1),x1=Math.min(w-1,x*2+1);m[(y*W+x)*4+c]=(d[(y*2*w+x*2)*4+c]+d[(y*2*w+x1)*4+c]+d[(y1*w+x*2)*4+c]+d[(y1*w+x1)*4+c])/4}
+   d=m;w=W;h=H}
+  postMessage(L,L.map(l=>l.d.buffer))}catch(x){postMessage(null)}}}
+let KERJA=null;try{if(ETC&&self.OffscreenCanvas)KERJA=new Worker(URL.createObjectURL(new Blob(['('+pekerja+')()'],{type:'text/javascript'})))}catch(e){}
+const padatkan=(blob,w,h)=>new Promise(ok=>{if(!KERJA)return ok(null);KERJA.onmessage=e=>ok(e.data);KERJA.onerror=()=>{KERJA=null;ok(null)};KERJA.postMessage({blob,w,h})});
+const ukTeks=(r,sisi)=>{const k=Math.min(1,sisi/Math.max(r.w,r.h));return[Math.max(1,Math.round(r.w*k)),Math.max(1,Math.round(r.h*k))]};
+/* isi ulang objek tekstur yang sama, jadi tidak perlu memuat ulang halaman */
+async function isiTeks(t,r,sisi){
+ const[w,h]=ukTeks(r,sisi),tajam=sisi>r.std,L=tajam?await padatkan(r.blob,w,h):null,
+  bmp=L?null:await createImageBitmap(r.blob,{...r.opsi,resizeWidth:w,resizeHeight:h,resizeQuality:'high'}),u=gl.getParameter(gl.ACTIVE_TEXTURE);
+ if(tajam&&!L){r.alfa=1;if(w*h*16/3>ANGGARAN*HEMAT*.4&&sisi/2>r.std)return isiTeks(t,r,sisi/2)}
+ gl.activeTexture(gl.TEXTURE7);ikat(gl.TEXTURE_2D,t);
+ if(L)L.forEach((l,i)=>gl.compressedTexImage2D(gl.TEXTURE_2D,i,ETC.COMPRESSED_RGB8_ETC2,l.w,l.h,0,l.d));
+ else{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp);gl.generateMipmap(gl.TEXTURE_2D);bmp.close()}
+ gl.activeTexture(u);r.sisi=sisi;r.byte=tajam?w*h*(L?.5:4)*4/3:0}
+const tajamKe=r=>TINGKAT?Math.max(r.std,Math.min(Math.max(r.w,r.h),BATAS_GPU,TINGKAT===5?(r.latar?1024:2048):TINGKAT===6?(r.latar?2048:4096):BATAS_GPU)):r.std;
+/* satu tekstur per giliran: yang tampil ditajamkan, yang lama tak terlihat dikembalikan ke standar */
+async function alir(){
+ try{if(!document.hidden){
+  const kini=performance.now(),semua=[...REK],total=semua.reduce((a,[,r])=>a+r.byte,0),batas=ANGGARAN*HEMAT;
+  if(TINGKAT)try{localStorage.setItem('matikUji',1)}catch(e){}else aman();
+  let x=semua.find(([,r])=>r.sisi>tajamKe(r));
+  if(x)await isiTeks(x[0],x[1],tajamKe(x[1]));
+  else for(const[t,r]of semua){if(kini-r.pakai>500||r.sisi>=tajamKe(r))continue;
+   let s=tajamKe(r),biaya;for(;;){const[w,h]=ukTeks(r,s);biaya=w*h*(KERJA&&!r.alfa?.5:4)*4/3;if(biaya<=batas*.4||s<=r.sisi)break;s/=2}
+   if(s<=r.sisi)continue;
+   if(total-r.byte+biaya<=batas){await isiTeks(t,r,s);break}
+   const lama=semua.filter(([,o])=>o.byte&&kini-o.pakai>3000).sort((a,b)=>a[1].pakai-b[1].pakai)[0];
+   if(lama){await isiTeks(lama[0],lama[1],lama[1].std);break}}
+ }}catch(e){console.warn(e)}
+ setTimeout(alir,150)}
+setTimeout(alir,3000);
+const gantiTekstur=v=>{if(v===TINGKAT)return;TINGKAT=v;flash(v?'Tekstur dipertajam bertahap':'Kembali ke tekstur standar')};
 function teksturModel(buf,nomor,buatBlob,opsi={},maks=0){
  let peta=TEKS.get(buf);if(!peta)TEKS.set(buf,peta=new Map());
- if(!peta.has(nomor))peta.set(nomor,(async()=>{const blob=buatBlob(),batas=TINGKAT===7?BATAS_GPU:Math.min(maks||MAKS_TEKSTUR,MAKS_TEKSTUR);
-  let bmp=await createImageBitmap(blob,opsi);const m=Math.max(bmp.width,bmp.height);
-  if(m>batas){const w=Math.max(1,Math.round(bmp.width*batas/m)),h=Math.max(1,Math.round(bmp.height*batas/m));bmp.close();bmp=await createImageBitmap(blob,{...opsi,resizeWidth:w,resizeHeight:h,resizeQuality:'high'})}
-  const t=gl.createTexture();gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp);gl.generateMipmap(gl.TEXTURE_2D);bmp.close();return t})());
+ if(!peta.has(nomor))peta.set(nomor,(async()=>{const blob=buatBlob(),std=Math.min(maks||MAKS_TEKSTUR,MAKS_TEKSTUR);
+  const asli=await createImageBitmap(blob,opsi),r={blob,opsi,std,latar:std<MAKS_TEKSTUR,w:asli.width,h:asli.height,pakai:0,byte:0};asli.close();
+  const t=gl.createTexture();await isiTeks(t,r,Math.min(std,Math.max(r.w,r.h)));r.std=r.sisi;REK.set(t,r);gl.activeTexture(gl.TEXTURE7);ikat(gl.TEXTURE_2D,t);return t})());
  return peta.get(nomor)}
 /* daftar gambar per frame */
 let DL=[],AT=null;
@@ -2587,8 +2644,8 @@ const $=id=>document.getElementById(id);
 const TI=['<circle class="f" cx="12" cy="12" r="5"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.500 4.500l2 2M17.500 17.500l2 2M19.500 4.500l-2 2M6.500 17.500l-2 2"/>','<path class="f" d="M6 16a6 6 0 0112 0z"/><path d="M2 19h20M6 22h12M12 4v3M4 9l2 2M20 9l-2 2"/>','<path class="f" d="M19 15A9 9 0 119 4a8 8 0 0010 11zM17 3l1.500 3L22 7.500 18.500 9 17 12l-1.500-3L12 7.500 15.500 6z"/>'];
 function timeUI(){$('bTime').querySelectorAll('.ti').forEach(e=>e.innerHTML=TI[tsel]);$('bTime').querySelector('b').textContent=TIMES[tsel].n}
 setTimeout(()=>timeUI());$('bTime').onclick=()=>{tsel=(tsel+1)%3;if(tsel===1)skyKe=(skyKe+1)%SKYBOX.length;timeUI()};
-let muatUlang=0;const resUI=()=>{$('bRes').querySelector('b').textContent=RES[res][0]+(fps?' '+fps:'');$('bRes').setAttribute('aria-label','Resolusi '+RES[res][0])};resUI();
-$('bRes').onclick=()=>{res=(res+1)%RES.length;turun=lambat=0;try{localStorage.setItem('matikRes3',res)}catch(e){}resUI();clearTimeout(muatUlang);if(tingkatDari(res)!==tingkatDari(TINGKAT)){flash('Memuat ulang untuk kualitas tekstur…');muatUlang=setTimeout(()=>{if(!DEMO)simpanPosisi();location.reload()},2500)}};
+const resUI=()=>{$('bRes').querySelector('b').textContent=RES[res][0]+(fps?' '+fps:'');$('bRes').setAttribute('aria-label','Resolusi '+RES[res][0])};resUI();
+$('bRes').onclick=()=>{res=(res+1)%RES.length;turun=lambat=0;try{localStorage.setItem('matikRes3',res)}catch(e){}resUI();gantiTekstur(tingkatDari(res))};
 const filmUI=()=>{$('bFilm').querySelector('b').textContent=['Asli','Bioskop','Penuh'][sinema];$('bFilm').setAttribute('aria-pressed',!!sinema)};filmUI();
 $('bFilm').onclick=()=>{sinema=(sinema+1)%3;try{localStorage.setItem('matikFilm2',sinema)}catch(e){}filmUI()};
 $('bCam').onclick=()=>{cam.sel=(cam.sel+1)%CAMS.length;cam.zoom=1;$('bCam').style.setProperty('--s',cam.sel);flash(`Kamera ${cam.sel+1}/${CAMS.length}: ${CAMS[cam.sel][0]}`)};
@@ -2665,7 +2722,7 @@ function frame(now){const dt=Math.min(.1,(now-last)/1000||.016),n=Math.ceil(dt/.
  flashT-=dt;if(flashT<=0&&$('cap').textContent){$('cap').textContent=''}
  ui();
  if(!window.__manual)requestAnimationFrame(frame)}
-cv.addEventListener('webglcontextlost',e=>{e.preventDefault();$('load').hidden=false;$('load').textContent='Tampilan 3D terputus. Muat ulang halaman.'});
+cv.addEventListener('webglcontextlost',e=>{e.preventDefault();hemat();$('load').hidden=false;$('load').textContent='Tampilan 3D terputus. Muat ulang halaman.'});
 window.claude?.hot?.snapshot?.(()=>({t:tsel}));
 const restore=d=>{if(d&&d.t!==undefined){tsel=d.t;timeUI()}};window.claude?.hot?.ready?window.claude.hot.ready(restore):restore(window.claude?.hot?.data);
 /* ===== LOBI. Ada data baru? Naikkan angka versi bagian yang berubah (atau tambah angka untuk part baru) ===== */
@@ -3031,7 +3088,7 @@ rdBox.style.cssText='position:absolute;z-index:30;left:50%;top:50%;transform:tra
 const BARIS=[['d','Resolusi',[[.75,'Rendah'],[1,'Sedang'],[1.5,'Tinggi'],[2,'HD'],[3,'Ultra'],[4,'Maks']]],
  ['a','Anti-aliasing',[[0,'Mati'],[2,'2x'],[4,'4x']]],['s','Bayangan & rumput',[[0,'Mati'],[1,'Nyala']]],
  ['j','Jarak pohon detail',[[12,'12 m'],[20,'20 m'],[32,'32 m'],[60,'60 m'],[100,'100 m']]],
- ['t','Tekstur (muat ulang)',[[0,'Standar'],[5,'Ultra'],[6,'Super'],[7,'Ukuran asli']]]];
+ ['t','Tekstur',[[0,'Standar'],[5,'Ultra'],[6,'Super'],[7,'Ukuran asli']]]];
 rdBox.innerHTML='<b style="font-size:15px">Pengaturan Render</b>'+BARIS.map(([k,n,o])=>`<label style="display:flex;justify-content:space-between;align-items:center;margin-top:9px">${n}<select data-k="${k}" style="width:120px;padding:5px">${o.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>`).join('')+'<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px"><span id="rdFps"></span><button style="padding:7px 18px;border:0;border-radius:8px;background:#ff7a2f;color:#17151c;font-weight:700">Tutup</button></div>';
 $('app').appendChild(rdBox);
 for(const n of['pointerdown','pointerup','click'])rdBox.addEventListener(n,e=>e.stopPropagation());
@@ -3042,7 +3099,7 @@ rdBox.onchange=e=>{const q=Q(),lama=TINGKAT;
  if(res!==8)Object.assign(RD,{d:q[1],a:q[2],s:q[3],j:q[4]||(q[3]?32:20),t:lama});
  RD[e.target.dataset.k]=+e.target.value;res=8;turun=0;RES[8]=['Kustom',RD.d,RD.a,RD.s,RD.j];
  try{localStorage.setItem('matikRender',JSON.stringify(RD));localStorage.setItem('matikRes3',8)}catch(x){}resUI();
- clearTimeout(muatUlang);if(RD.t!==tingkatDari(lama)){flash('Memuat ulang tekstur…');muatUlang=setTimeout(()=>{if(!DEMO)simpanPosisi();location.reload()},1500)}};
+ gantiTekstur(RD.t)};
 const bRender=document.createElement('button');bRender.textContent='🎛️ Render';bRender.style.cssText='color:#fff;font:700 11px system-ui;padding:0 8px';
 bRender.onclick=()=>{const q=Q(),v={d:q[1],a:q[2],s:q[3],j:q[4]||(q[3]?32:20),t:res===8?RD.t:TINGKAT};
  for(const el of rdBox.querySelectorAll('select'))el.value=v[el.dataset.k];rdBox.hidden=false;panel(false);
@@ -3107,7 +3164,7 @@ function muatPosisi(){try{const d=JSON.parse(localStorage.getItem(KUNCI_POS));if
  if(sah(d.b))pasang(d.b);
  if(Array.isArray(d.p))PARKIR=d.p.filter(sah).map(q=>({k:q.k,x:q.x,z:q.z,yaw:q.yaw,rebah:q.r?-1:0}));
  const[x,z,yaw,y]=d.o;if([x,z,yaw].every(Number.isFinite))Object.assign(man,{x,z,yaw,y:Number.isFinite(y)?y:undefined,gy:undefined})}catch(e){}}
-function ingatPosisi(){muatPosisi();setTimeout(aman,20000);setInterval(()=>{bebaskan();simpanPosisi()},2000);addEventListener('pagehide',simpanPosisi);document.addEventListener('visibilitychange',()=>{if(document.hidden)simpanPosisi()})}
+function ingatPosisi(){muatPosisi();setInterval(()=>{bebaskan();simpanPosisi()},2000);addEventListener('pagehide',simpanPosisi);document.addEventListener('visibilitychange',()=>{if(document.hidden)simpanPosisi()})}
 async function lobi(){const L=$('load');
  L.innerHTML='<div id="lobi"><header><h1>kzrizusmo-simulator</h1><small></small></header><div class="isi"><ul></ul><p role="status"></p><div class="kredit">Pohon: vikanovia28, 00amza, TechArtBGN. Warung nasi padang: seenkonkgrng (Sketchfab, CC BY 4.0). Bensin eceran: solodevelopment97 (Sketchfab, CC BY 4.0). Kambing: iRahulRajput (CC BY 4.0), WildMesh 3D (CC BY-NC 4.0). Zombie: THEKICK34 (Sketchfab, CC BY 4.0). Zombie Dog: Long Nguyễn (CC BY 4.0). Zombie Walk Test: OSCAR CREATIVO (CC BY 4.0). Horror Character: Nimshinz (CC BY 4.0). Zombie: David Glynch (Sketchfab Standard)</div></div><div class="aksi"><progress max="1" value="0"></progress><button id="lMain"></button><button id="lDemo">Demo tanpa unduh</button><button id="lHapus" hidden>Hapus data</button></div></div>';
   const VERSI='1.1',
