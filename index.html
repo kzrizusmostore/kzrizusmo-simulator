@@ -2889,6 +2889,26 @@ async function unduh(d,lapor){const r=await fetch(kunci(d),{cache:'reload'});
  const total=+r.headers.get('content-length'),rd=r.body.getReader(),bag=[];let n=0;
  for(;;){const{done,value}=await rd.read();if(done)break;bag.push(value);n+=value.length;lapor(n,total)}
  const b=new Blob(bag);if(b.size!==d.size)throw Error('Ukuran '+d.f+' tidak cocok, tunggu deploy Vercel selesai lalu coba lagi');if(gudang)try{await gudang.put(kunci(d),new Response(b))}catch(e){MEM[d.f]=b}else MEM[d.f]=b}
+/* ===== 6 poster (assets/poster/) ditempel di tembok & gapura. Karya 3DpOly (Pechenka Gb), Sketchfab, CC BY 4.0.
+   Angka = posisi kiri-kanan di sisi depan bangunan (pecahan lebar). ===== */
+const TEMPEL={'gapura_i_gate':[-.383,.383],'desain_rumah_modern__type_1':[.22],'toko_bangunan__building_materials_shop':[-.3],'depot_air_minum__drinking_water_depot':[.3],'old_brick_building':[-.25]};
+let ambilPoster=null,janjiPoster=null;
+async function lukisPoster(buf){const n=new DataView(buf).getUint32(12,true),J=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,n))),
+ gambar=t=>{const im=J.images[J.textures[t].source],v=J.bufferViews[im.bufferView];return createImageBitmap(new Blob([new Uint8Array(buf,28+n+(v.byteOffset||0),v.byteLength)],{type:im.mimeType}))};
+ return Promise.all([[2,0],[4,3]].map(async([foto,teks])=>{const c=document.createElement('canvas');c.width=512;c.height=686;const g=c.getContext('2d'),isi=(w,...k)=>{g.fillStyle=w;g.fillRect(...k)};
+  isi('#2a1e1e',0,0,512,686);g.drawImage(await gambar(foto),26,38,461,316);isi('#0a0a0a',22,381,470,297);isi('#c8c8c8',40,396,434,267);g.drawImage(await gambar(teks),40,396,434,267);return c}))}
+async function tempelPoster(hasil,G,nama){if(!ambilPoster)return;const K=await ambilPoster(),tri=[];let x0=1e9,x1=-1e9;
+ for(const g of G.values())for(let t=0;t<g.i.length;t+=3){const v=[0,1,2].map(j=>{const i=g.i[t+j]*3;return[g.p[i],g.p[i+1],g.p[i+2]]});for(const a of v){x0=Math.min(x0,a[0]);x1=Math.max(x1,a[0])}
+  const f=norm(cross(sub(v[1],v[0]),sub(v[2],v[0])));if(Math.abs(f[2])>.7&&Math.min(v[0][1],v[1][1],v[2][1])<4.5)tri.push(v)}
+ /* permukaan paling depan di titik (x,y) */
+ const depan=(x,y)=>{let z=-1e9;for(const[a,b,c]of tri){const d=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);if(!d)continue;const u=((b[1]-c[1])*(x-c[0])+(c[0]-b[0])*(y-c[1]))/d,v=((c[1]-a[1])*(x-c[0])+(a[0]-c[0])*(y-c[1]))/d;if(u>=0&&v>=0&&u+v<=1)z=Math.max(z,u*a[2]+v*b[2]+(1-u-v)*c[2])}return z};
+ TEMPEL[nama].forEach((f,k)=>{const tx=f*(x1-x0);let pas=null;
+  cari:for(const[toleransi,skala]of[[.12,1],[.12,.7],[.35,.7],[99,.6]])for(const y of[1.6,2,1.3,2.4])for(const dx of[0,-.4,.4,-.8,.8,-1.4,1.4]){
+   const w=1.2*skala,h=1.6*skala,x=tx+dx,z=[];for(const u of[-.5,0,.5])for(const v of[-.5,0,.5])z.push(depan(x+u*w,y+v*h));
+   const maks=Math.max(...z);if(Math.min(...z)>-1e8&&maks-Math.min(...z)<=toleransi){pas={x,y,w,h,z:maks+.04};break cari}}
+  if(!pas){console.warn('poster tidak dapat tempat',nama);return}
+  const{x,y,w,h,z}=pas,t=gl.createTexture();gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,K[(k+Object.keys(TEMPEL).indexOf(nama))%2]);gl.generateMipmap(gl.TEXTURE_2D);
+  hasil.push({part:'badan',tex:t,tint:[1,1,1],m:mesh(new Float32Array([x-w/2,y-h/2,z, x+w/2,y-h/2,z, x+w/2,y+h/2,z, x-w/2,y+h/2,z]),new Float32Array([0,0,1,0,0,1,0,0,1,0,0,1]),new Uint8Array(16),new Uint32Array([0,1,2,0,2,3]),new Float32Array([0,1,1,1,1,0,0,0]))})})}
 async function bacaGLB(buf,nama){const dv=new DataView(buf);
  if(buf.byteLength<20||dv.getUint32(0,true)!==0x46546C67||dv.getUint32(8,true)!==buf.byteLength)throw Object.assign(Error(nama+'.glb rusak atau tidak lengkap'),{rusak:true});
  const jl=dv.getUint32(12,true),J=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,jl))),awal=28+jl;
@@ -2956,6 +2976,7 @@ async function bacaGLB(buf,nama){const dv=new DataView(buf);
   if(g.kanvas){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,motif(g.kanvas));gl.generateMipmap(gl.TEXTURE_2D)}
   hasil.push({part,tex:t,tint:ti?warna.slice(0,3):[1,1,1],m:mesh(new Float32Array(g.p),new Float32Array(g.n),ayun,new Uint32Array(g.i),new Float32Array(g.uv))})}
  if(TINGGI[nama])hasil.peta=petaBangunan([...G.values()]);
+ if(TEMPEL[nama])try{await tempelPoster(hasil,G,nama)}catch(e){console.warn('poster',e)}
  return hasil}
 /* ===== rumah modern (assets/rumah/, satuan model = inci): jalan dibuang saat dimuat, file asli tidak diubah.
    Bagian putih polos diberi tekstur: pot = motif bunga, atap = genteng, lantai abu polos = batu alam. Dinding tetap. ===== */
@@ -3405,6 +3426,7 @@ async function lobi(){const L=$('load');
    const P0=pos0?.o?{x:pos0.o[0],z:pos0.o[1]}:{x:man.x,z:man.z};
    const dekatKe=(...a)=>p=>a.length?Math.min(...a.map(q=>Math.hypot(q.x-p.x,q.z-p.z))):0,tugas=(n,j,r,go)=>T.push({n,j,r,go});
    const muat=async(nm,f)=>{const a=bagianModel(nm);if(!a.length)throw Error('tidak ada');const bl=[];for(const d of a)bl.push(await isi(d));await f(await new Blob(bl).arrayBuffer())};
+   janjiPoster=null;ambilPoster=()=>janjiPoster||(janjiPoster=(async()=>{let k;await muat('gorebox_chaos_propaganda_posters',async b=>k=await lukisPoster(b));return k})());
    DINDING.length=0;
    for(const n in KOTAK){const titik=[...BGN.filter(b=>b.n===n&&b.x!==undefined),...(POHON.find(P=>P.nama===n)?.tanam||[]),...KMB.filter(k=>k.n===n).flatMap(k=>[...k.col].map(c=>({x:c[0],z:c[1]})))];
     if(n==='pohon3'&&BENSIN)titik.push(BENSIN);
