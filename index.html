@@ -242,7 +242,7 @@ void main(){
  vec4 sk=texture(uSkinTex,vUV);bool daun=uCut>2.5;if(uCut>.5&&(sk.a<.4||(uCut<1.5&&length(uEye-vW)<5.5)||(daun&&length(uEye-vW)<3.5)))discard;vec3 base=pow((uSkin+uCut>.5?sk.rgb*1.08:vC.rgb)*uTint,vec3(2.2));vec3 N=normalize(vN);if(!gl_FrontFacing&&!daun)N=-N;vec3 V=normalize(uEye-vW);
  if(uBump>0.){vec3 dp1=dFdx(vW),dp2=dFdy(vW);vec2 d1=dFdx(vUV),d2=dFdy(vUV);vec3 p2=cross(dp2,N),p1=cross(N,dp1);vec3 T=p2*d1.x+p1*d2.x,B=p2*d1.y+p1*d2.y;float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12));vec3 n=texture(uNM,vUV).xyz*2.-1.;N=normalize(mat3(T*m,B*m,N)*n);}
  float spec=uSpec,shin=uShin,refl=uRefl;
- if(uWater>0.){vec2 q=vW.xz;float a=sin(q.x*1.9+uT*1.4)+sin(q.y*2.7-uT*1.1)+sin((q.x+q.y)*4.1+uT*2.);float b=cos(q.y*2.2+uT)+cos(q.x*3.1-uT*1.7)+cos((q.x-q.y)*3.7+uT*1.5);N=normalize(vec3(a*.035,1.,b*.035));spec=1.2;shin=220.;refl=.75;
+ if(uWater>0.){vec2 q=vW.xz;float a=sin(q.x*1.9+uT*1.4)+sin(q.y*2.7-uT*1.1)+sin((q.x+q.y)*4.1+uT*2.);float b=cos(q.y*2.2+uT)+cos(q.x*3.1-uT*1.7)+cos((q.x-q.y)*3.7+uT*1.5);N=normalize(N+vec3(a*.035,0.,b*.035));spec=1.2;shin=220.;refl=.75;
   vec3 T=refract(-V,N,.75);vec2 bp=vW.xz+T.xz/max(-T.y,.2)*1.3;
   float ca=pow(1.-abs(sin(bp.x*3.+uT+sin(bp.y*2.))*sin(bp.y*3.-uT*.8)),6.);
   base=mix(vec3(.012,.07,.08),mix(vec3(.04,.09,.05),vec3(.3,.25,.12),vn(vec3(bp*2.3,0.))),.65)+ca*.07;}
@@ -543,8 +543,50 @@ async function muatRumah(buf){const{J,G,awal}=rhBaca(buf),tx=new Map(),bagian=[]
  RH.peta=rhPeta(G);RH.bagian=bagian}
 function drawRumah(){if(!RH.bagian||RH.x===undefined||Math.hypot(RH.x-cam.tgt[0],RH.z-cam.tgt[2])>130)return;const T=M.mul(M.t(RH.x,0,RH.z),M.ry(RH.yaw));for(const q of RH.bagian)draw(q.m,T,q.o)}
 function rhKamera(t,e){if(!RH.peta||!rhDalam(t[0],t[2],1))return e;for(let f=1;f<=40;f++){const p=mix3(t,e,f/40),[u,v]=keLokal(RH,p[0],p[2]),i=rhI(u,p[1],v);if(i>=0&&RH.peta.solid[i])return mix3(t,e,Math.max(.1,(f-2)/40))}return e}
+/* ===== air empang beranimasi (gelombang dari animated_ocean_scene, 3DHaupt, CC BY 4.0) + jebur ===== */
+const AIR_Y=.16,EN=112,EL=28;let EMP=null,OMBAK=null,airM=null,kering=null,diAir=false;const TETES=[];let tetesM=null;
+function empBaru(){EMP={x0:LAKE.x-EL/2,z0:LAKE.z-EL/2,s:EL/EN,h:new Float32Array(EN*EN).fill(9)}}
+function empRaster(p,I){const E=EMP;for(let t=0;t<I.length;t+=3){const[a,b,c]=[0,1,2].map(j=>{const k=I[t+j]*3;return[(p[k]-E.x0)/E.s-.5,(p[k+2]-E.z0)/E.s-.5,p[k+1]]}),D=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);if(!D)continue;
+ for(let j=Math.max(0,Math.ceil(Math.min(a[1],b[1],c[1])));j<=Math.min(EN-1,Math.max(a[1],b[1],c[1]));j++)for(let i=Math.max(0,Math.ceil(Math.min(a[0],b[0],c[0])));i<=Math.min(EN-1,Math.max(a[0],b[0],c[0]));i++){
+  const u=((b[1]-c[1])*(i-c[0])+(c[0]-b[0])*(j-c[1]))/D,v=((c[1]-a[1])*(i-c[0])+(a[0]-c[0])*(j-c[1]))/D,w=1-u-v;if(u>=-1e-4&&v>=-1e-4&&w>=-1e-4)E.h[j*EN+i]=u*a[2]+v*b[2]+w*c[2]}}}
+const empH=(x,z)=>{if(!EMP)return 9;const i=Math.floor((x-EMP.x0)/EMP.s),j=Math.floor((z-EMP.z0)/EMP.s);return i>=0&&j>=0&&i<EN&&j<EN?EMP.h[j*EN+i]:9};
+function empPijak(g){const r=man.state==='ride'&&!man.kb,h=empH(r?bike.x:man.x,r?bike.z:man.z),basah=h<.02;
+ if(man.state==='ride'&&!man.kb){if(basah&&kering){ /* motor tertahan di tepi, pengendara jebur */
+   Object.assign(man,{state:'foot',x:bike.x,z:bike.z,y:0,gy:0,v:0});[bike.x,bike.z]=kering;bike.v=bike.steer=bike.wheelie=0;bike.stand=true}
+  else{if(!basah)kering=[bike.x,bike.z];return h===9?g:Math.max(g,h)}}
+ const masuk=man.state==='foot'&&empH(man.x,man.z)<.02;
+ if(masuk&&(man.y??0)<-.3&&!diAir){diAir=true;for(let i=0;i<46;i++){const a=Math.random()*TAU,r=.4+Math.random()*1.8;TETES.push({x:man.x,y:AIR_Y,z:man.z,vx:Math.cos(a)*r,vz:Math.sin(a)*r,vy:2+Math.random()*3.5})}}
+ if(!masuk)diAir=false;
+ return h===9?g:masuk?-.85:Math.max(g,h)}
+/* baca gelombang (morph target) dari GLB asli, file tidak diubah */
+function bacaOmbak(buf){const dv=new DataView(buf),jl=dv.getUint32(12,true),G=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,jl))),awal=28+jl;
+ const baca=k=>{const a=G.accessors[k],v=G.bufferViews[a.bufferView],n={SCALAR:1,VEC2:2,VEC3:3}[a.type],l=(v.byteStride||n*4)/4,s=new Float32Array(buf,awal+(v.byteOffset||0)+(a.byteOffset||0));const o=new Float32Array(a.count*n);for(let i=0;i<a.count;i++)for(let e=0;e<n;e++)o[i*n+e]=s[i*l+e];return o};
+ const pr=G.meshes[0].primitives[0],pos=baca(pr.attributes.POSITION),sm=G.animations[0].samplers[0];let r=0;for(let i=0;i<pos.length;i++)r=Math.max(r,Math.abs(pos[i]));
+ return{pos,r,T:baca(sm.input),W:baca(sm.output),D:pr.targets.map(t=>baca(t.POSITION))}}
+function airBuat(){const N=72,L=26,s=L/N,id=new Map(),P=[],I=[],titik=(i,j)=>{const k=j*(N+1)+i;if(!id.has(k)){id.set(k,P.length/3);P.push(LAKE.x-L/2+i*s,AIR_Y,LAKE.z-L/2+j*s)}return id.get(k)};
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){const c=[[i,j],[i,j+1],[i+1,j+1],[i+1,j]];if(!c.some(([a,b])=>empH(LAKE.x-L/2+a*s,LAKE.z-L/2+b*s)<AIR_Y))continue;const v=c.map(q=>titik(...q));I.push(v[0],v[1],v[2],v[0],v[2],v[3])}
+ const n=P.length/3,p=new Float32Array(P),nm=new Float32Array(n*3),warna=new Uint8Array(n*4);for(let v=0;v<n;v++){nm[v*3+1]=1;warna.set([36,110,128,0],v*4)}
+ /* tiap titik air -> titik terdekat pada grid ombak */
+ const O=OMBAK,m0=O.pos.length/3,sisi=Math.round(Math.sqrt(m0)),sel=new Int32Array(sisi*sisi),kol=v=>clamp(Math.round((v/O.r+1)/2*(sisi-1)),0,sisi-1);
+ for(let v=0;v<m0;v++)sel[kol(O.pos[v*3+1])*sisi+kol(O.pos[v*3])]=v;
+ const peta=new Int32Array(n).map((_,v)=>sel[kol((p[v*3+2]-LAKE.z)/13*O.r*.8)*sisi+kol((p[v*3]-LAKE.x)/13*O.r*.8)]);
+ let maks=0;for(const d of O.D)for(let i=2;i<d.length;i+=3)maks=Math.max(maks,Math.abs(d[i]));
+ const m=mesh(p,nm,warna,new Uint32Array(I),new Float32Array(n*2));gl.bindVertexArray(m.vao);const buf=[p,nm].map((a,l)=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a,gl.DYNAMIC_DRAW);gl.vertexAttribPointer(l,3,gl.FLOAT,false,0,0);return b});gl.bindVertexArray(null);
+ return{m,p,nm,buf,peta,skala:.09/maks,s,id,N,t:-1}}
+function airGerak(){const A=airM,O=OMBAK;if(Math.abs(clock-A.t)<.03)return;A.t=clock;const n=A.peta.length,K=O.D.length,t=clock%O.T[O.T.length-1];
+ let f=1;while(f<O.T.length-1&&O.T[f]<t)f++;const u=clamp((t-O.T[f-1])/(O.T[f]-O.T[f-1]||1),0,1),h=new Float32Array(n);
+ for(let k=0;k<K;k++){const w=O.W[(f-1)*K+k]*(1-u)+O.W[f*K+k]*u;if(Math.abs(w)<.001)continue;const d=O.D[k];for(let v=0;v<n;v++)h[v]+=w*d[A.peta[v]*3+2]}
+ let rata=0;for(let v=0;v<n;v++)rata+=h[v];rata/=n;for(let v=0;v<n;v++)A.p[v*3+1]=AIR_Y+clamp((h[v]-rata)*A.skala,-.1,.1);
+ const W=A.N+1,y=(k,c)=>{const v=A.id.get(k);return v===undefined?c:A.p[v*3+1]};
+ for(const[k,v]of A.id){const c=A.p[v*3+1],x=(y(k-1,c)-y(k+1,c))/(2*A.s),z=(y(k-W,c)-y(k+W,c))/(2*A.s),l=Math.hypot(x*.8,1,z*.8);A.nm[v*3]=x*.8/l;A.nm[v*3+1]=1/l;A.nm[v*3+2]=z*.8/l}
+ [A.p,A.nm].forEach((a,i)=>{gl.bindBuffer(gl.ARRAY_BUFFER,A.buf[i]);gl.bufferSubData(gl.ARRAY_BUFFER,0,a)})}
+function drawAir(){const o={water:1,noShadow:1,env:1};if(!airM&&OMBAK&&EMP)airM=airBuat();if(airM){airGerak();draw(airM.m,null,o)}else draw(lake,null,o);
+ if(!TETES.length)return;if(!tetesM){const g=new Geo();g.ball([0,0,0],.035,.035,.035,[235,245,250],6,4);tetesM=g.build()}
+ const dt=clamp(clock-(drawAir.t||clock),0,.05);drawAir.t=clock;
+ for(let i=TETES.length-1;i>=0;i--){const q=TETES[i];q.vy-=9.8*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.z+=q.vz*dt;if(q.y<AIR_Y-.05)TETES.splice(i,1);else draw(tetesM,M.t(q.x,q.y,q.z),{noShadow:1,env:1,emis:.35,spec:0})}}
+
 /* tinggi pijakan pemain */
-function rhPijak(dt){let g=groundY(man.x,man.z);if(RH.peta&&man.state==='foot'&&rhDalam(man.x,man.z)){const[u,v]=keLokal(RH,man.x,man.z);g=Math.max(g,rhLantai(u,v,man.y||0))}
+function rhPijak(dt){let g=empPijak(groundY(man.x,man.z));if(RH.peta&&man.state==='foot'&&rhDalam(man.x,man.z)){const[u,v]=keLokal(RH,man.x,man.z);g=Math.max(g,rhLantai(u,v,man.y||0))}
  if(man.state==='foot'&&man.y!==undefined&&man.y-g>(man.j&&man.j.f===1?.05:.45)){const h=(man.gy??man.y)-g;if(man.j&&man.j.f===1)man.j.y+=h;else{act=null;man.j={f:1,t:0,v:0,y:h,jenis:'jatuh',gaya:'jatuh',var:.5,sisi:1}}man.y=man.gy=g}
  man.y=man.y===undefined||g>=man.y||man.state!=='foot'?g:Math.max(g,man.y-8*dt);man.gy=man.gy===undefined||man.state!=='foot'?man.y:lerp(man.gy,man.y,1-Math.exp(-dt*14))}
 /* teman mengikuti jejak pemain di dalam rumah, termasuk naik tangga */
@@ -2186,7 +2228,7 @@ const PUFF=(()=>{const g=new Geo();g.ball([0,0,0],1,1,1,[206,180,140],8,6);retur
 const BIRD=(()=>{const g=new Geo();g.tri([.1,0,0],[-.12,0,0],[-.08,0,.55],[40,44,56]);return g.build()})();
 const WING=(()=>{const g=new Geo();g.quad([.08,0,0],[-.06,0,0],[-.1,0,.13],[.1,0,.15],[255,255,255]);return g.build()})();
 function scene(night){
- draw(world,null,{spec:.04,shin:8,env:1});if(Q()[3])draw(world.tuft,null,{env:1,noShadow:1});draw(lake,null,{water:1,noShadow:1,env:1});for(const[x,z,a]of JH_AT){const d=Math.hypot(x-cam.tgt[0],z-cam.tgt[2]);if(d<90)for(const q of jhM)draw(q.m,M.mul(M.t(x,0,z),M.ry(a)),{cut:2,tex:q.tex,tint:q.tint,noShadow:d>30,spec:.03,shin:8})}drawCats();drawPemulung();drawKerbau();drawKambing();drawZombie();drawGerombolan();drawRumah();drawGerobak();drawPohon();drawBensin();drawBangunan();for(const q of pondM)draw(q.m,null,{cut:1,tex:q.tex,tint:q.tint,noShadow:q.ns,spec:.02,shin:8});
+ draw(world,null,{spec:.04,shin:8,env:1});if(Q()[3])draw(world.tuft,null,{env:1,noShadow:1});drawAir();for(const[x,z,a]of JH_AT){const d=Math.hypot(x-cam.tgt[0],z-cam.tgt[2]);if(d<90)for(const q of jhM)draw(q.m,M.mul(M.t(x,0,z),M.ry(a)),{cut:2,tex:q.tex,tint:q.tint,noShadow:d>30,spec:.03,shin:8})}drawCats();drawPemulung();drawKerbau();drawKambing();drawZombie();drawGerombolan();drawRumah();drawGerobak();drawPohon();drawBensin();drawBangunan();for(const q of pondM)draw(q.m,null,{cut:1,tex:q.tex,tint:q.tint,noShadow:q.ns,spec:.02,shin:8});
  for(const p of STEAM.filter(p=>Math.hypot(p[0]-cam.tgt[0],p[2]-cam.tgt[2])<60))for(let i=0;i<8;i++){const k=(clock*.2+i/8)%1,r=.09+k*.4;draw(PUFF,M.mul(M.t(p[0]+Math.sin(clock+i*2.4)*k*.3+k*k*.6,p[1]+k*1.8,p[2]+Math.cos(clock*.8+i)*k*.25),M.s(r,r,r)),{alpha:Math.sin(k*PI)*.42,noShadow:1,soft:1,emis:.3,tint:[1.15,1.3,1.55]})}
  if(ptM&&PTAT){const[x,z,a]=PTAT,d=Math.hypot(x-cam.tgt[0],z-cam.tgt[2]);if(d<90)for(const q of ptM)draw(q.m,M.chain(M.t(x,.9,z),M.ry(a),M.s(2.5,2.5,2.5)),{cut:2,tex:q.tex,tint:q.tint,spec:.05,shin:12,noShadow:d>30});
   if(d<9&&!ptSeen){ptSeen=true;flash('Patung silat. Model: Yudianggara (CC BY 4.0)')}}
@@ -2836,12 +2878,14 @@ async function bacaGLB(buf,nama){const dv=new DataView(buf);
  if(pohon){ /* pusat = pangkal batang, tinggi mengikuti KOTAK, akar pohon4 sedikit ditanam */
   const xs=[],zs=[],med=a=>a.sort((p,q)=>p-q)[a.length>>1];for(const g of G.values())for(let k=0;k<g.p.length;k+=3)if(g.p[k+1]<b[1]+S[1]*.1){xs.push(g.p[k]);zs.push(g.p[k+2])}
   sk=hi[1]/S[1];cx=med(xs);cz=med(zs);mx=mz=0;my=nama==='pohon4'?-.35:0}
- const hasil=[];
+ const hasil=[];if(nama==='empang-pohon')empBaru();
  for(const g of G.values()){for(let k=0;k<g.p.length;k+=3){const x=g.p[k]-cx,z=g.p[k+2]-cz,nx=g.n[k],nz=g.n[k+2];
    g.p[k]=(x*c+z*sn)*sk+mx;g.p[k+1]=(g.p[k+1]-y0)*sk+my;g.p[k+2]=(z*c-x*sn)*sk+mz;g.n[k]=nx*c+nz*sn;g.n[k+2]=nz*c-nx*sn}
   let part=g.bag;if(part==='roda'){const r=kotak([g.p]);part=r[3]-r[0]>1.2?'badan':r[0]+r[3]>0?'depan':'belakang'}
   const mt=J.materials?.[g.mat]||{},pbr=mt.pbrMetallicRoughness||mt.extensions?.KHR_materials_pbrSpecularGlossiness||{},ti=pbr.baseColorTexture||pbr.diffuseTexture,
    warna=(pbr.baseColorFactor||pbr.diffuseFactor||[1,1,1,1]).map((v,i)=>i<3?Math.pow(v,1/2.2):v);
+  if(nama==='empang-pohon'){if(mt.name==='material_3')continue; /* air bawaan diganti air beranimasi */
+   if(mt.name==='material')empRaster(g.p,g.i)}
   let t;
   if(ti){const tx=J.textures[ti.index],src=tx.source??tx.extensions?.EXT_texture_webp?.source,im=J.images[src],bv=J.bufferViews[im.bufferView],
     luar=im.uri?await(await fetch(im.uri)).blob():null;
@@ -3039,7 +3083,7 @@ function fotoLangit(x0,z0,wm,hm,pw,ph,ss=1.5){
  for(const key of['top','hor','dir','sc','sl','as','ag'])env[key]=TIMES[0][key];env.dir=norm(env.dir);env.night=0;env.sky=0; /* selalu cahaya siang */
  DL=[];AT=null;
  const dekat=(x,z,r)=>Math.abs(x-cx)<wm/2+r&&Math.abs(z-cz)<hm/2+r;
- draw(world,null,{spec:.04,shin:8,env:1});if(world.tuft)draw(world.tuft,null,{env:1,noShadow:1});draw(lake,null,{water:1,noShadow:1,env:1});
+ draw(world,null,{spec:.04,shin:8,env:1});if(world.tuft)draw(world.tuft,null,{env:1,noShadow:1});drawAir();
  for(const q of pondM)draw(q.m,null,{cut:1,tex:q.tex,tint:q.tint,noShadow:q.ns,spec:.02,shin:8});
  for(const it of benda())if(it.bagian&&it.kunci!=='empang-pohon'&&dekat(it.x,it.z,Math.hypot(it.box[3]-it.box[0],it.box[5]-it.box[2])+12))
   for(const q of it.bagian)draw(q.m,it.T,q.o||{cut:2,tex:q.tex,tint:q.tint,spec:.06,shin:14});
@@ -3250,6 +3294,7 @@ async function lobi(){const L=$('load');
    await muat('anjing',async b=>DOG=await bacaHewan(b,0.85,/stand/i));await muat('kucing',async b=>{KUC=await bacaHewan(b,0.428,/take/i);KJ=await bacaHewan(b,0.428,/take/i);KD=await bacaHewan(b,0.428,/take/i)});
    if(NB)for(const n of NPC)COL.push([n.x,n.z,.45])}bensinM=H['pohon3'];for(const b of BGN)b.m=H[b.n].length?H[b.n]:null;DINDING.length=0;for(const b of BGN){const P=b.m&&b.m.peta;if(!P||b.x===undefined)continue;
     b.peta=P;b.jari=Math.hypot(Math.max(-P.x0,P.x0+P.nx*P.s),Math.max(-P.z0,P.z0+P.nz*P.s));DINDING.push(b);lepasCol(new Set(b.titik))}if(BGN.some(b=>!b.m))for(const b of BGN){if(b.m||b.x===undefined)continue;const s=new Set([...BGN_COL].filter(c=>Math.hypot(c[0]-b.x,c[1]-b.z)<Math.hypot(b.uk[0],b.uk[2])/2+.1));lepasCol(s)}for(const P of POHON)if(H[P.nama].length&&!P.bagian)siapkanPohon(P,H[P.nama]);lepasPohon();
+   {const a=bagianModel('animated_ocean_scene_tutorial_example_1');if(!a.length)gagal.push('air empang (tidak ada)');else try{const bl=[];for(const d of a)bl.push(await isi(d));OMBAK=bacaOmbak(await new Blob(bl).arrayBuffer());airM=null}catch(e){gagal.push('air empang: '+e.message)}}
    {const a=bagianModel('waste_picker_pemulung_sampah');if(!a.length)gagal.push('waste_picker_pemulung_sampah (tidak ada)');else try{const bl=[];for(const d of a)bl.push(await isi(d));PML=await bacaPemulung(await new Blob(bl).arrayBuffer())}catch(e){gagal.push('pemulung-sampah: '+e.message)}}
    {const a=bagianModel('kerbau');if(!a.length)gagal.push('kerbau (tidak ada)');else try{const bl=[];for(const d of a)bl.push(await isi(d));KRB=await bacaBertulang(await new Blob(bl).arrayBuffer(),{tinggi:KRB_TINGGI});ukurKerbau()}catch(e){gagal.push('kerbau: '+e.message)}}
    for(const k of KMB){k.m=H[k.n].length?H[k.n]:null;if(!k.m)lepasCol(k.col)}
