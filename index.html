@@ -1259,9 +1259,9 @@ const BGL={st:'naik',t:0,s:30,x:1e9,z:0,yaw:0,tunda:0,k:'v'},BG2={st:'naik',t:0,
 const motorK=k=>({x:PX,n:NJ,s:VS}[k]||VR),pengendara=()=>[BGL,...[BG2,BG3,BG4].filter(N=>motorK(N.k).length)];
 const duduk=(k='v')=>{const S=SETM[k];return Object.assign(basePose(),{hip:S.h||[-.2,.94,0],lean:S.l||.22,hp:k==='n'?-.7:-.18,hL:S.g[0],hR:S.g[1],fL:S.p[0],fR:S.p[1],eL:[-.4,-.7,-.8],eR:[-.4,-.7,.8],kL:S.k?[1,.2,-S.k]:[1,.5,-.3],kR:S.k?[1,.2,S.k]:[1,.5,.3]})};
 const simpanMotor=q=>{const P=parkir();P.push(q);if(P.length>9)P.splice(P.findIndex(q=>q.k!=='m'),1)};
-const pasang=q=>{Object.assign(bike,{k:q.k,x:q.x,z:q.z,y:groundY(q.x,q.z),yaw:q.yaw,v:0,vy:0,pitch:0,steer:0,roll:-.09,stand:true,air:false});pakaiSet(q.k)};
+const pasang=q=>{Object.assign(bike,{k:q.k,x:q.x,z:q.z,y:groundY(q.x,q.z),yaw:q.yaw,v:0,vy:0,pitch:0,steer:0,roll:-.09,stand:true,air:false,tumbang:q.rebah?(q.s>0?1:-1):0,angkat:0});pakaiSet(q.k)};
 const adaMotor=()=>parkir().some(q=>Math.hypot(q.x-man.x,q.z-man.z)<3)||pengendara().some(N=>N.st==='naik'&&Math.hypot(N.x-man.x,N.z-man.z)<4.5);
-function ambilMotor(){const N=pengendara().find(N=>N.st==='naik'&&Math.hypot(N.x-man.x,N.z-man.z)<4.5),P=parkir(),lama={k:bike.k||'m',x:bike.x,z:bike.z,yaw:bike.yaw};
+function ambilMotor(){const N=pengendara().find(N=>N.st==='naik'&&Math.hypot(N.x-man.x,N.z-man.z)<4.5),P=parkir(),lama={k:bike.k||'m',x:bike.x,z:bike.z,yaw:bike.yaw,rebah:bike.tumbang?-1:0,s:bike.tumbang};
  if(N){KORBAN=N; /* tarik pengendara */
   simpanMotor(lama);pasang({k:N.k,x:N.x,z:N.z,yaw:N.yaw});const[u,v]=bRel(man.x,man.z);Object.assign(N,{st:'jatuh',t:0,tunda:.35,hit:0,u0:u,v0:v});
   clearSide();[man.x,man.z]=bW(0,-.75);man.yaw=bike.yaw;walkTo=false;act=null;man.state='on';man.t=0;return true}
@@ -1278,10 +1278,12 @@ function poseTarik(p){Object.assign(p,sekuen(p,[[0,{}],
 const goyang=()=>gl.canvas.animate?.([{translate:'0 0'},{translate:'-7px 5px'},{translate:'6px -3px'},{translate:'-3px 1px'},{translate:'0 0'}],260);
 const jatuhT=N=>N.tunda?[.55,.65]:[0,.7],lempar=N=>N.tunda?[-1.9,-1.2]:[1.8,-1.3];
 function npcUpdate(dt){for(const N of pengendara())gerakNpc(dt,N)}
-function gerakNpc(dt,N){N.t+=dt;
+function gerakNpc(dt,N){N.t+=dt;if(N.st==='jatuh'&&N.vx){N.x+=N.vx*dt;N.z+=N.vz*dt;const r=Math.exp(-dt*2.5);N.vx*=r;N.vz*=r}
  if(N.st==='naik'){const d=Math.hypot(N.x-man.x,N.z-man.z),kaki=man.state==='foot';N.v=lerp(N.v??7,kaki&&d<4?0:kaki&&d<10?2.5:7,1-Math.exp(-dt*4));N.s+=N.v*dt;const a=onPath(N.s,ROAD_W/4);N.x=a.x;N.z=a.z;N.yaw=a.yaw;
-  if(man.state==='ride'&&!man.kb&&Math.abs(bike.v)>3&&Math.hypot(bike.x-N.x,bike.z-N.z)<1.9){
-   simpanMotor({k:N.k,x:N.x,z:N.z,yaw:N.yaw,rebah:clock});const lj=Math.abs(bike.v);bike.v*=.35;goyang();if(lj>2.5)jatuhkan(lj);Object.assign(N,{st:'jatuh',t:0,tunda:0,hit:0})}}
+  const[ru,rv]=bRel(N.x,N.z),dekatN=man.state==='ride'&&!man.kb&&Math.abs(ru)<1.8&&Math.abs(rv)<1,kena=dekatN&&Math.abs(rv)<.55&&Math.abs(bike.v)>6;
+  if(dekatN&&!kena)oleng(rv>0?-1:1,Math.abs(bike.v));
+  if(kena){
+   simpanMotor({k:N.k,x:N.x,z:N.z,yaw:N.yaw,rebah:clock});const lj=Math.abs(bike.v);N.vx=Math.cos(bike.yaw)*bike.v*.55;N.vz=-Math.sin(bike.yaw)*bike.v*.55;bike.v*=.35;goyang();jatuhkan(Math.max(lj,11.5));Object.assign(N,{st:'jatuh',t:0,tunda:0,hit:0})}}
  else if(N.st==='jatuh'){const[m,l]=jatuhT(N);if(!N.hit&&N.t>=m+l){N.hit=1;goyang()}
   if(N.t>4.2){const[u,z]=lempar(N),v=z-1,c=Math.cos(N.yaw),s=Math.sin(N.yaw);N.x+=u*c+v*s;N.z+=-u*s+v*c;N.st='marah';N.t=0}}
  else if(N.st==='marah'){N.yaw=angTo(N.yaw,Math.atan2(N.z-man.z,man.x-N.x),1-Math.exp(-dt*8));if(N.t>1.3){N.st='lari';N.t=0}}
@@ -1305,9 +1307,9 @@ function gambarNpc(t,N){const M2={x:TB,n:HM,s:MM}[N.k]||TR,d=dekat(N.x,N.z);if(d
   p=N.st==='marah'?blendPose(diam,marah,smooth(clamp(N.t/.2,0,1))):blendPose(marah,runPose(clock*9),smooth(clamp(N.t/.3,0,1)))}
  if(M2)drawLucia(B,p,t,M2.R,M2.parts,undefined,lantai)}
 function drawNpc(t){
- for(const q of parkir()){const d=dekat(q.x,q.z);if(d>45)continue;at(q.x,q.z,()=>{const a=q.rebah?clamp((clock-q.rebah)/.45,0,1)**2:0,B=M.chain(dasar(q.x,q.z,q.yaw),M.t(0,.3*a,0),M.rx(-.09-1.26*a));if(q.k!=='m')gambarV(B,d,q.k);else{motorMatic(B,M.mul(B,steerM(0)),M.id());draw(BM[4],B,{bones:IDENT,tex:bikeTex,spec:.2,shin:40})}},2.5)}
+ for(const q of parkir()){const d=dekat(q.x,q.z);if(d>45)continue;at(q.x,q.z,()=>{const a=q.rebah?clamp((clock-q.rebah)/.45,0,1)**2:0,B=M.chain(dasar(q.x,q.z,q.yaw),M.t(0,.3*a,0),M.rx(q.s>0?1.44*a-.09:-.09-1.26*a));if(q.k!=='m')gambarV(B,d,q.k);else{motorMatic(B,M.mul(B,steerM(0)),M.id());draw(BM[4],B,{bones:IDENT,tex:bikeTex,spec:.2,shin:40})}},2.5)}
  for(const N of pengendara())at(N.x,N.z,()=>gambarNpc(t,N),N.st==='jatuh'?7:2.5);
- [TR,TB,HM,MM].forEach((C,i)=>{if(!C)return;const a=onPath(8+PLEN*i/4+1.45*BADAN*clock,ROAD_W/2+1.9);if(dekat(a.x,a.z)<45)at(a.x,a.z,()=>drawLucia(dasar(a.x,a.z,a.yaw),strideWalk((clock+i*.27)*TAU),t,C.R,C.parts))})}
+ [TR,TB,HM,MM].forEach((C,i)=>{if(!C)return;const W=JLN[i]||(JLN[i]={lag:0});if(W.kor)W.lag+=clock-W.c;W.c=clock;const a=onPath(8+PLEN*i/4+1.45*BADAN*(clock-W.lag),ROAD_W/2+1.9);if(dekat(a.x,a.z)<45)at(a.x,a.z,()=>{const P=kor(W,a.x,a.z,0,0);drawLucia(pra(P,dasar(a.x,a.z,a.yaw)),P?idlePose(t):strideWalk((clock+i*.27)*TAU),t,C.R,C.parts)})})}
 /* ===== motor dari model GLB ===== */
 
 const IDENT=new Float32Array(Array(16).fill(M.id()).flat());
@@ -1353,9 +1355,9 @@ async function bacaPemulung(buf){const dv=new DataView(buf),jl=dv.getUint32(12,t
  return{m,tex,bones,pose}}
 /* berjalan di tepi jalan, berhenti kalau pemain dekat */
 function drawPemulung(){if(!PML)return;const dt=clamp(clock-pml.last,0,.05);pml.last=clock;
- const a=onPath(pml.s,-(Math.sign(LANE)||1)*(ROAD_W/2-.55)),aku=man.state==='foot'?man:kendara(),dekat=Math.hypot(aku.x-a.x,aku.z-a.z)<2.1;
- pml.k=lerp(pml.k,dekat?0:1,Math.min(1,dt*6));pml.s+=dt*1.36*pml.k;pml.t+=dt*pml.k;at(a.x,a.z,()=>{PML.pose(pml.t,pml.k);
- draw(PML.m,M.mul(M.t(a.x,groundY(a.x,a.z),a.z),M.mul(M.ry(Math.atan2(a.d[0],a.d[2])),M.s(PML_BESAR,PML_BESAR,PML_BESAR))),{bones:PML.bones,tex:PML.tex,spec:.04,shin:8})},2)}
+ const a=onPath(pml.s,-(Math.sign(LANE)||1)*(ROAD_W/2-.55)),aku=man.state==='foot'?man:kendara(),dekat=Math.hypot(aku.x-a.x,aku.z-a.z)<2.1&&!ngebut();
+ pml.k=lerp(pml.k,dekat?0:1,Math.min(1,dt*6));pml.s+=dt*1.36*(pml.kor?0:pml.k);pml.t+=dt*pml.k;at(a.x,a.z,()=>{PML.pose(pml.t,pml.k);
+ draw(PML.m,pra(kor(pml,a.x,a.z,0,0),M.mul(M.t(a.x,groundY(a.x,a.z),a.z),M.mul(M.ry(Math.atan2(a.d[0],a.d[2])),M.s(PML_BESAR,PML_BESAR,PML_BESAR)))),{bones:PML.bones,tex:PML.tex,spec:.04,shin:8})},2)}
 /* motor pengganti khusus demo, supaya karakter tidak melayang */
 function motorDemo(){const g=new Geo(),merah=[204,54,48],hitam=[28,28,32];
  for(const w of[WR,WF]){torus(g,w,.25,.085,hitam,24,8);g.ball(w,.11,.11,.09,[190,194,200],10,6)}
@@ -1388,15 +1390,15 @@ async function bacaHewan(buf,tinggi,diamRe){const kaki=new Map(),H=await bacaBer
  [[/^L_hip|j_l_femur/,/^L_knee|j_l_knee/,0],[/^L_shoulder|j_l_humerous/,/^L_wrist|j_l_wrist/,.25],[/^R_hip|j_r_femur/,/^R_knee|j_r_knee/,.5],[/^R_shoulder|j_r_humerous/,/^R_wrist|j_r_wrist/,.75]].forEach(([atas,bawah,o])=>[atas,bawah].forEach((re,bw)=>
   kaki.set(cari(re),(m,amp,f)=>{const u=f+o*TAU,d=amp*s*(bw?-Math.max(0,Math.cos(u))*.7:Math.sin(u)*.35),x=m[12],y=m[13],w=m[14];return M.chain(M.t(x,y,w),z?M.rz(d):M.rx(d),M.t(-x,-y,-w),m)})));
  H.hadap=Math.atan2(fz,fx);H.up=-9;return H}
-function hewan(H,x,z,yaw,td,amp,f){if(clock-H.up>=.032||clock<H.up){H.pose(td,0,0,amp,f);H.kulit();H.up=clock}
- const T=M.chain(M.t(x,groundY(x,z),z),M.ry(yaw),M.ry(H.hadap),M.s(H.sk,H.sk,H.sk),M.t(-H.cx,-H.y0,-H.cz));for(const q of H.parts)draw(q.m,T,{bones:PETID,tex:q.tex,spec:.06,cut:q.cut})}
+function hewan(H,x,z,yaw,td,amp,f,P){if(clock-H.up>=.032||clock<H.up){H.pose(td,0,0,amp,f);H.kulit();H.up=clock}
+ const T=M.chain(M.t(x,groundY(x,z),z),M.ry(yaw),M.ry(H.hadap),M.s(H.sk,H.sk,H.sk),M.t(-H.cx,-H.y0,-H.cz));for(const q of H.parts)draw(q.m,pra(P,T),{bones:PETID,tex:q.tex,spec:.06,cut:q.cut})}
 function drawDog(x,z,yaw,t,sp){const dt=Math.max(0,t-dogLast);dogLast=t;if(!DOG)return;let r=0,k='0|standing_0',amp=0;
  if(sp>.35){dogT=0;dogW+=dt*Math.min(2.8,Math.max(.9,sp*.8));amp=1}
  else{dogT+=dt;r=dogT%IDLE.reduce((s,e)=>s+e[1],0);let i=0;while(r>=IDLE[i][1])r-=IDLE[i++][1];k=IDLE[i][0]}
- DOG.klip(k);hewan(DOG,x,z,yaw,r,amp,dogW*9)}
+ DOG.klip(k);hewan(DOG,x,z,yaw,r,amp,dogW*9,kor(dog,x,z,yaw,1))}
 function catUpdate(dt){catT=(catT+dt)%15;cat.walk=catT<9;if(!cat.walk)return;catA+=dt*.45;
  const dx=catC.x+Math.cos(catA)*1.4-cat.x,dz=catC.z+Math.sin(catA)*1.4-cat.z,d=Math.hypot(dx,dz);if(d<.02)return;const st=Math.min(d,1.1*dt);cat.x+=dx/d*st;cat.z+=dz/d*st;cat.yaw=angTo(cat.yaw,Math.atan2(-dz,dx),1-Math.exp(-dt*8))}
-function drawCat(t){if(KUC)hewan(KUC,cat.x,cat.z,cat.yaw,t,cat.walk?1:0,t*7)}
+function drawCat(t){if(KUC)hewan(KUC,cat.x,cat.z,cat.yaw,t,cat.walk?1:0,t*7,kor(cat,cat.x,cat.z,cat.yaw,1))}
 
 /* ===== keadaan ===== */
 const pondM=[];
@@ -1522,9 +1524,9 @@ function drawKerbau(){if(!KRB)return;const dt=clamp(clock-krb.last,0,.05);krb.la
  if(!krb.lepas){const a=diRuas(KRB_AREA,krb.s),aku=man.state==='foot'?man:bike;
   krb.jam=(krb.jam+dt)%24;krb.k=lerp(krb.k,krb.jam<15&&Math.hypot(aku.x-a.x,aku.z-a.z)>3.5?1:0,Math.min(1,dt*2.5));
   const arahYaw=Math.atan2(a.d[0]*krb.arah,a.d[2]*krb.arah);krb.yaw=krb.yaw===null?arahYaw:angTo(krb.yaw,arahYaw,1-Math.exp(-dt*2.5));
-  krb.s+=dt*KRB_CEPAT*krb.arah*krb.k;if(krb.s>=KRB_AREA.b){krb.s=KRB_AREA.b;krb.arah=-1}else if(krb.s<=KRB_AREA.a){krb.s=KRB_AREA.a;krb.arah=1}
-  krb.w+=dt*KRB_LAJU*krb.k;Object.assign(kb,{x:a.x,z:a.z,y:groundY(a.x,a.z),yaw:krb.yaw+KRB_PUTAR-PI/2})}
- else{krb.k=lerp(krb.k,clamp(Math.abs(kb.v),0,1),Math.min(1,dt*6));krb.w+=dt*Math.min(2.2,Math.abs(kb.v)*.58)}
+  const sk=clock-(krb.sakit??-99),mp=sk<3?3:sk<9?.35+.4*Math.abs(Math.sin(sk*5)):1;if(sk<9)krb.k=1;krb.s+=dt*KRB_CEPAT*krb.arah*krb.k*mp;if(krb.s>=KRB_AREA.b){krb.s=KRB_AREA.b;krb.arah=-1}else if(krb.s<=KRB_AREA.a){krb.s=KRB_AREA.a;krb.arah=1}
+  krb.w+=dt*KRB_LAJU*krb.k*mp;Object.assign(kb,{x:a.x,z:a.z,y:groundY(a.x,a.z),yaw:krb.yaw+KRB_PUTAR-PI/2})}
+ else{krb.k=lerp(krb.k,clamp(Math.abs(kb.v),0,1),Math.min(1,dt*6));if(clock-(krb.sakit??-99)<2){kb.x+=krb.dx*dt*2.5;kb.z+=krb.dz*dt*2.5;kb.y=groundY(kb.x,kb.z);krb.k=1;krb.w+=dt*1.6}krb.w+=dt*Math.min(2.2,Math.abs(kb.v)*.58)}
  krb.t+=dt;
  if(Math.hypot(kb.x-cam.tgt[0],kb.z-cam.tgt[2])>80)return;
  at(kb.x,kb.z,()=>{if(clock-krb.up>=.032||clock<krb.up){KRB.pose(krb.t,krb.w,krb.k);KRB.kulit();krb.up=clock;if(KS.ok)ikutPunggung()}
@@ -1851,11 +1853,11 @@ function drawKambing(){for(const k of KMB){if(!k.m||k.x===undefined)continue;con
  const a=diRuas(KBG_AREA,kbg.s),aku=man.state==='foot'?man:kendara();
  kbg.jam=(kbg.jam+dt)%20;kbg.k=lerp(kbg.k,kbg.jam<13&&Math.hypot(aku.x-a.x,aku.z-a.z)>3?1:0,Math.min(1,dt*2.5));
  const arah=Math.atan2(a.d[0]*kbg.arah,a.d[2]*kbg.arah);kbg.yaw=kbg.yaw===null?arah:angTo(kbg.yaw,arah,1-Math.exp(-dt*2.5));
- kbg.s+=dt*KBG_CEPAT*kbg.arah*kbg.k;if(kbg.s>=KBG_AREA.b){kbg.s=KBG_AREA.b;kbg.arah=-1}else if(kbg.s<=KBG_AREA.a){kbg.s=KBG_AREA.a;kbg.arah=1}
+ kbg.s+=dt*KBG_CEPAT*kbg.arah*(kbg.kor?0:kbg.k);if(kbg.s>=KBG_AREA.b){kbg.s=KBG_AREA.b;kbg.arah=-1}else if(kbg.s<=KBG_AREA.a){kbg.s=KBG_AREA.a;kbg.arah=1}
  kbg.t+=dt;kbg.w+=dt*KBG_LAJU*kbg.k;
  if(Math.hypot(a.x-cam.tgt[0],a.z-cam.tgt[2])>70)return;
  at(a.x,a.z,()=>{if(clock-kbg.up>=.032||clock<kbg.up){KBG.pose(kbg.t,kbg.w,kbg.k);KBG.kulit();kbg.up=clock}
- const T=M.chain(M.t(a.x,groundY(a.x,a.z),a.z),M.ry(kbg.yaw),M.s(KBG.sk,KBG.sk,KBG.sk),M.t(-KBG.cx,-KBG.y0,-KBG.cz));
+ const T=pra(kor(kbg,a.x,a.z,kbg.yaw,1),M.chain(M.t(a.x,groundY(a.x,a.z),a.z),M.ry(kbg.yaw),M.s(KBG.sk,KBG.sk,KBG.sk),M.t(-KBG.cx,-KBG.y0,-KBG.cz)));
  for(const q of KBG.parts)draw(q.m,T,{bones:PETID,tex:q.tex,cut:q.cut,spec:.05,shin:10})},3)}
 for(let i=COL.length;i--;)if(RH_COL.has(COL[i]))COL.splice(i,1);
 const CG=new Map();for(const q of COL){const m=q[2]+3;for(let i=Math.floor((q[0]-m)/16);i<=Math.floor((q[0]+m)/16);i++)for(let j=Math.floor((q[1]-m)/16);j<=Math.floor((q[1]+m)/16);j++){const h=i*4096+j;(CG.get(h)||CG.set(h,[]).get(h)).push(q)}}
@@ -1877,14 +1879,14 @@ const CATS=[[start.x+fx*4-fz*2,start.z+fz*4+fx*2],[start.x+fx*7+fz*2,start.z+fz*
 CATS.forEach(c=>{offRoad(c,.7);c.hx=c.tx=c.x;c.hz=c.tz=c.z});
 const rz=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1]},piv=(p,R)=>M.mul(M.mul(M.t(p[0],p[1],p[2]),R),M.t(-p[0],-p[1],-p[2]));
 function drawCats(){for(const c of CATS){const dt=clamp(clock-c.t,0,.05);c.t=clock;
- if(c.wait>0){c.wait-=dt;if(c.wait<=0){const q=offRoad({x:c.hx+Math.random()*9-4.5,z:c.hz+Math.random()*9-4.5},.7);c.tx=q.x;c.tz=q.z;c.go=0}}
+ if(c.kor)c.amp=0;else if(c.wait>0){c.wait-=dt;if(c.wait<=0){const q=offRoad({x:c.hx+Math.random()*9-4.5,z:c.hz+Math.random()*9-4.5},.7);c.tx=q.x;c.tz=q.z;c.go=0}}
  else{const d=Math.atan2(c.z-c.tz,c.tx-c.x)-c.yaw;c.yaw+=clamp(Math.atan2(Math.sin(d),Math.cos(d)),-3*dt,3*dt);const s=.6*c.amp;c.x+=Math.cos(c.yaw)*s*dt;c.z-=Math.sin(c.yaw)*s*dt;c.go+=dt;
   for(const q of COL){const dx=c.x-q[0],dz=c.z-q[1],l=Math.hypot(dx,dz),r=q[2]+.25;if(l<r&&l>.001){c.x=q[0]+dx/l*r;c.z=q[1]+dz/l*r;c.go+=dt*4}}
   const ux=c.x,uz=c.z;offRoad(c,.6);if(ux!==c.x||uz!==c.z)c.go+=dt*4;
   if(Math.hypot(c.tx-c.x,c.tz-c.z)<.6||c.go>9)c.wait=1.5+Math.random()*3}
  c.amp=lerp(c.amp,c.wait>0?0:1,1-Math.exp(-dt*5));c.ph+=dt*.6*c.amp*13;
  const far=Math.hypot(c.x-cam.tgt[0],c.z-cam.tgt[2]);if(!KJ||far>45||!nampak(c.x,groundY(c.x,c.z)+.4,c.z,4))continue;
- const J=c.amp>.4;hewan(J?KJ:KD,c.x,c.z,c.yaw,clock,J?1:0,clock*8)}}
+ const J=c.amp>.4;hewan(J?KJ:KD,c.x,c.z,c.yaw,clock,J?1:0,clock*8,kor(c,c.x,c.z,c.yaw,1))}}
 function ridePose(t){const s=bike,stand=smooth(Math.max(s.aw||0,s.wheelie*2));const p=basePose(),vib=Math.sin(t*31)*.004*clamp(Math.abs(s.v)/8,0,1),H=SETM[bike.k||'m'],V=H.b?H:null,S=bike.k&&bike.k!=='m'?M.id():steerM(s.steer); /* stang model GLB selain motor-matic tidak berputar */
  p.hip=[lerp(V?V.h[0]:-.2,V&&V.st?V.st[0]:-.05,stand),lerp(V?V.h[1]:.99+H.dy,V&&V.st?V.st[1]:1.2,stand)+vib,0];p.lean=lerp(V?V.l:.24,V?Math.max(V.l,.55):.42,stand)+clamp(s.v/70,0,.18)-s.wheelie*.45;p.hp=-p.lean*.85;p.hy=s.steer*.7;
  p.hL=M.pt(S,GRIP[0]);p.hR=M.pt(S,GRIP[1]);const calm=1-clamp(Math.abs(s.v)/2.5,0,1),go=1-calm;p.hy+=(Math.sin(t*.55)*.5+Math.sin(t*1.37)*.14)*calm;p.side+=-s.steer*.13+Math.sin(t*2.1)*.016*go;p.twist+=Math.sin(t*.55)*.07*calm;p.lean+=Math.sin(t*3.3)*.008*go;p.br=1;p.fL=PEG[0].slice();p.fR=PEG[1].slice();p.eL=[-.4,-.7,-.8];p.eR=[-.4,-.7,.8];p.kL=V&&V.k?[1,.2,-V.k]:[.4,1,-.65];p.kR=V&&V.k?[1,.2,V.k]:[.4,1,.65];
@@ -1911,18 +1913,18 @@ function tinggiBawah(a){return a===man?(man.gy??groundY(man.x,man.z))+(man.j?man
 function lewatCol(q,h){return q[3]!==undefined&&h>q[3]+.1}
 /* motor = kapsul sepanjang bodi */
 function pushBike(a,r){const[u,v]=bRel(a.x,a.z),p=bW(clamp(u,-1,1),0);push(a,p[0],p[1],r+.38)}
-function bikeSolid(){let hit=false;const c=Math.cos(bike.yaw),s=Math.sin(bike.yaw),dir=bike.v<0?-1:1;for(const u of[-1.05,-.55,0,.55,1.05])for(const q of nearCol(...bW(u,0))){if(lewatCol(q,bike.y))continue;const p=bW(u,0),dx=p[0]-q[0],dz=p[1]-q[1],d=Math.hypot(dx,dz),m=q[2]+.36;if(d<m&&d>1e-3){bike.x+=dx/d*(m-d);bike.z+=dz/d*(m-d);if((dx*c-dz*s)*dir/d<-.5)hit=true}}
- for(const u of[-1.05,-.55,0,.55,1.05]){const p=bW(u,0),a={x:p[0],z:p[1]};if(tembok(a,.36,bike.y)){const dx=a.x-p[0],dz=a.z-p[1];bike.x+=dx;bike.z+=dz;if((dx*c-dz*s)*dir/(Math.hypot(dx,dz)||1)<-.3)hit=true}}return hit}
+function bikeSolid(){let hit=false;const c=Math.cos(bike.yaw),s=Math.sin(bike.yaw),dir=bike.v<0?-1:1;for(const u of[-1.05,-.55,0,.55,1.05])for(const q of nearCol(...bW(u,0))){if(lewatCol(q,bike.y)||Math.abs(bike.v)>1.5&&(q.org||MODE_ZMB&&ZMB_COL.has(q)))continue;const p=bW(u,0),dx=p[0]-q[0],dz=p[1]-q[1],d=Math.hypot(dx,dz),m=q[2]+.36;if(d<m&&d>1e-3){bike.x+=dx/d*(m-d);bike.z+=dz/d*(m-d);const k=-(dx*c-dz*s)*dir/d;bike.hk=Math.max(bike.hk||0,k);bike.hs=Math.sign(dx*s+dz*c);if(k>.5)hit=true}}
+ for(const u of[-1.05,-.55,0,.55,1.05]){const p=bW(u,0),a={x:p[0],z:p[1]};if(tembok(a,.36,bike.y)){const dx=a.x-p[0],dz=a.z-p[1];bike.x+=dx;bike.z+=dz;const k=-(dx*c-dz*s)*dir/(Math.hypot(dx,dz)||1);bike.hk=Math.max(bike.hk||0,k);bike.hs=Math.sign(dx*s+dz*c);if(k>.3)hit=true}}return hit}
 /* jalan memutari motor lewat depan/belakang */
 function route(a,tu,tv,end){const[u,v]=bRel(a.x,a.z);let hit=false;for(let i=0;i<=16&&!hit;i++){const f=i/16,x=u+(tu-u)*f;hit=Math.hypot(x-clamp(x,-1,1),v+(tv-v)*f)<.69}
  if(!hit){const q=bW(tu,tv);return[q[0],q[1],true]}
  const e=(end||(u<0?-1:1))*1.95,q=u*Math.sign(e)>1.8?bW(e,-.95):bW(e,v<0?Math.min(v,-.95):Math.max(v,.95));return[q[0],q[1],false]}
 function clearSide(){for(let k=0;k<6;k++)for(const[u,v]of[[0,-.75],[-.6,-.8]])for(const q of nearCol(...bW(u,v))){const p=bW(u,v),dx=p[0]-q[0],dz=p[1]-q[1],d=Math.hypot(dx,dz),m=q[2]+.32;if(d<m&&d>1e-3){bike.x+=dx/d*(m-d);bike.z+=dz/d*(m-d)}}}
-function separate(){const L=[];if(man.state==='foot')L.push([man,.3]);if(!(mate.seat>0))L.push([mate,.3]);const P=DOG?[[dog,.55],[cat,.4]]:[];L.push(...P);
+function separate(){const L=[];if(man.state==='foot')L.push([man,.3]);if(!(mate.seat>0))L.push([mate,.3]);const P=DOG?[[dog,.55],[cat,.4]].filter(([a])=>!a.kor):[];L.push(...P);
  for(let k=0;k<4;k++)L.forEach(([a,r],i)=>{for(let j=0;j<i;j++)push(a,L[j][0].x,L[j][0].z,r+L[j][1]);
   if(!(a===man&&walkTo==='kerbau')&&!(a===mate&&man.kb&&man.state!=='foot'))pushKerbau(a,r);
   if((a===dog||a===cat)&&!man.kb){if(man.state==='on'||man.state==='off'){const p=bW(0,-.75);push(a,p[0],p[1],r+.35)}if(mate.seat>0&&mate.seat<1){const p=bW(-.6,-.8);push(a,p[0],p[1],r+.35)}}
-  const tk=tinggiBawah(a),V=a===man&&melompati();if(!V)pushBike(a,r);for(const q of nearCol(a.x,a.z))if(!(V&&q[3]!==undefined)&&!lewatCol(q,tk))push(a,q[0],q[1],r+q[2]);if(!V)tembok(a,r,tk)});
+  const tk=tinggiBawah(a),V=a===man&&melompati();if(!V&&!((a===dog||a===cat)&&ngebut()))pushBike(a,r);for(const q of nearCol(a.x,a.z))if(!(V&&q[3]!==undefined)&&!lewatCol(q,tk))push(a,q[0],q[1],r+q[2]);if(!V)tembok(a,r,tk)});
  for(const[a]of L){if(a.px!==undefined&&rampY(a.x,a.z)-rampY(a.px,a.pz)>.3){a.x=a.px;a.z=a.pz}a.px=a.x;a.pz=a.z}}
 let wEnd=0,wStuck=0;
 function angTo(a,b,k){let d=((b-a+PI)%TAU+TAU)%TAU-PI;return a+d*k}
@@ -2111,13 +2113,13 @@ function drive(dt){
  bike.v+=gas*(bike.v<0?14:8)*dt-br*(bike.v>0?13:3)*dt;bike.v-=bike.v*(gas||br?.22:.9)*dt;bike.v=clamp(bike.v,-3.5,18-rusakKini()*.08);if(!gas&&!br&&Math.abs(bike.v)<.08)bike.v=0;
  bike.steer=lerp(bike.steer,side*.36/(1+Math.abs(bike.v)*.09),1-Math.exp(-dt*9));
  const yr=bike.air?0:bike.v*Math.tan(bike.steer)/WB*(1/(1+Math.abs(bike.v)*.04));bike.yaw+=yr*dt;
- bike.roll=lerp(bike.roll,clamp(-Math.atan(bike.v*yr/13),-.55,.55),1-Math.exp(-dt*7));
+ bike.roll=lerp(bike.roll,clamp(-Math.atan(bike.v*yr/13),-.55,.55)+(bike.ol||0),1-Math.exp(-dt*7));bike.ol=(bike.ol||0)*Math.exp(-dt*3.5);bike.hk=bike.hs=0;
  const c=Math.cos(bike.yaw),s=Math.sin(bike.yaw),ox=bike.x,oz=bike.z; let hit=false;const n=1+(Math.abs(bike.v)*dt/.15|0);for(let i=0;i<n&&!hit;i++){bike.x+=c*bike.v*dt/n;bike.z-=s*bike.v*dt/n;hit=bikeSolid()}
- if(!bike.air&&Math.max(contactY(WF[0],rampY),contactY(0,rampY),contactY(WR[0],rampY))-(bike.y-terrY(ox,oz))>.32){bike.x=ox;bike.z=oz;hit=true}
- const rr=Math.hypot(bike.x,bike.z);if(rr>295){bike.x*=295/rr;bike.z*=295/rr;hit=true}
- const f=bW(bike.v<0?-.8:.8,0),benda=parkir().map(q=>[q.x,q.z,.5]);if(KS.ok)benda.push([kb.x,kb.z,.9]);if(!mate.seat)benda.push([mate.x,mate.z,.3]);
- if(!bike.air&&Math.abs(bike.v)>1&&benda.some(q=>Math.hypot(f[0]-q[0],f[1]-q[1])<q[2]+.35)){bike.x=ox;bike.z=oz;hit=true}
- if(hit&&Math.abs(bike.v)>2.5&&man.state==='ride'&&!man.kb)jatuhkan(Math.abs(bike.v));else if(hit&&Math.abs(bike.v)>1)bike.v*=-.2;
+ if(!bike.air&&Math.max(contactY(WF[0],rampY),contactY(0,rampY),contactY(WR[0],rampY))-(bike.y-terrY(ox,oz))>.32){bike.x=ox;bike.z=oz;hit=true;bike.hk=1}
+ const rr=Math.hypot(bike.x,bike.z);if(rr>295){bike.x*=295/rr;bike.z*=295/rr;hit=true;bike.hk=1}
+ const f=bW(bike.v<0?-.8:.8,0),benda=parkir().map(q=>[q.x,q.z,.5]);if(KS.ok){const a=Math.cos(kb.yaw),b=Math.sin(kb.yaw),u=clamp((f[0]-kb.x)*a-(f[1]-kb.z)*b,-KS.pj,KS.pj);benda.push([kb.x+u*a,kb.z-u*b,KS.hw,1])}if(!mate.seat)benda.push([mate.x,mate.z,.3]);
+ const bd=benda.find(q=>Math.hypot(f[0]-q[0],f[1]-q[1])<q[2]+.35);if(!bike.air&&Math.abs(bike.v)>1&&bd){const a=bd[0]-ox,b=bd[1]-oz;bike.hk=Math.max(bike.hk,(a*c-b*s)*(bike.v<0?-1:1)/(Math.hypot(a,b)||1));bike.hs=-Math.sign(a*s+b*c);bike.x=ox;bike.z=oz;hit=true}
+ const keras=Math.abs(bike.v)*bike.hk*bike.hk;if(hit&&bd&&bd[3]&&bike.hk>.6&&Math.abs(bike.v)>4&&man.state==='ride'&&!man.kb){kerbauSakit();jatuhkan(Math.max(11.5,Math.abs(bike.v)))}else if(hit&&keras>6&&man.state==='ride'&&!man.kb)jatuhkan(Math.abs(bike.v)*bike.hk);else{if(hit||bike.hs)oleng(bike.hs,Math.abs(bike.v));if(hit&&bike.hk>.8&&Math.abs(bike.v)>1)bike.v*=-.2}
  bike.wheelie=lerp(bike.wheelie,keys.wheelie&&Math.abs(bike.v)>1.5&&!bike.air?1:0,1-Math.exp(-dt*5));
 }
 /* ===== nyawa, kerusakan motor, bengkel, suara tabrakan ===== */
@@ -2142,38 +2144,59 @@ function rusak(lv){RSK[bike.k||'m']=Math.min(100,rusakKini()+[0,10,25,45,75][lv]
 function servis(dt){const b=bengkel(),p=man.state==='ride'?bike:man,j=Math.hypot(b.x-p.x,b.z-p.z),r=rusakKini(),luka=HDP.hp<100;
  if(man.state==='ride'&&!man.kb&&j<4.5&&Math.abs(bike.v)<2&&(r||luka)){if(!srv)flash('Diservis, tunggu sebentar…');srv+=dt;if(srv>2.5){RSK[bike.k||'m']=0;HDP.hp=100;srv=0;flash('Motor beres, nyawa penuh')}}else srv=0;
  asapT+=dt;if(r>=40&&man.state!=='on'&&asapT>.09){asapT=0;dust.push({p:[bike.x,bike.y+.7,bike.z],v:[(Math.random()-.5)*.6,1.4,(Math.random()-.5)*.6],l:1,s:r/35})}
- if(!hudN){hudN=document.createElement('div');hudN.style.cssText='position:absolute;left:50%;top:calc(56px + var(--st));transform:translateX(-50%);pointer-events:none;background:#000a;color:#fff;font:600 12px system-ui;padding:5px 10px;border-radius:8px;white-space:nowrap';$('app').appendChild(hudN)}
- hudN.hidden=!r;if(r)hudN.innerHTML='Bengkel '+Math.round(j)+' m <b style="display:inline-block;transform:rotate('+(camYaw()-Math.atan2(p.z-b.z,b.x-p.x))+'rad)">↑</b>'}
+}
 /* ===== JATUH: 3 animasi sesuai kecepatan (ringan, sedang, parah) ===== */
-const JT={},JLV=[0,{T:.7,R:1,B:1,j:1.1,spin:.5,msg:'Senggolan, oleng!'},{T:1.2,R:1.2,B:1.4,j:4,spin:3,msg:'Kepleset!'},{T:1.6,R:2,B:2,j:7,spin:7,msg:'Terpental!'},{T:2.4,R:3.2,B:2.8,j:12,spin:11,msg:'Tabrakan parah banget!'}];
-function jatuhkan(v){if(man.state!=='ride'||man.kb)return;const lv=v>15?4:v>11?3:v>7?2:1,c=Math.cos(bike.yaw),n=Math.sin(bike.yaw),d=bike.v<0?-1:1,sisi=Math.random()<.5?-1:1;
- Object.assign(JT,JLV[lv],{lv,t:0,d:0,sisi,ux:(-c*d+n*sisi)*.7,uz:(n*d+c*sisi)*.7,x:bike.x,z:bike.z,x0:bike.x,z0:bike.z,yaw:bike.yaw});
- mate.seat=0;mate.y=undefined;[mate.x,mate.z]=bW(-1.4,-sisi*.9);
+const JT={},JLV=[0,{T:.8,R:.8,B:1,j:1,spin:.4,msg:'Senggolan, oleng!'},{T:1,R:1.1,B:1.2,j:2.5,spin:.7,msg:'Kepleset!'},{T:1.2,R:1.8,B:1.6,j:4.5,spin:1.1,msg:'Terpental!'},{T:1.5,R:3,B:2.2,j:7,spin:1.5,msg:'Tabrakan parah banget!'}];
+function jatuhkan(v){if(man.state!=='ride'||man.kb)return;const lv=v>15?4:v>11?3:v>8?2:1,c=Math.cos(bike.yaw),n=Math.sin(bike.yaw),d=bike.v<0?-1:1,sisi=Math.random()<.5?-1:1;
+ Object.assign(JT,JLV[lv],{lv,t:0,d:0,sisi,maju:d,ux:(-c*d+n*sisi)*.7,uz:(n*d+c*sisi)*.7,x:bike.x,z:bike.z,x0:bike.x,z0:bike.z,yaw:bike.yaw});
+ JT.nela=mate.seat>0?pillionPose(Math.min(1,mate.seat),clock):null;if(JT.nela){mate.x=bike.x;mate.z=bike.z;mate.seat=0;mate.y=undefined}
  man.state='crash';Object.assign(bike,{v:0,vy:0,steer:0,wheelie:0,pitch:0,salto:null,air:false,stand:false});walkTo=false;act=null;goyang();flash(JT.msg);rusak(lv)}
 function geser(x,z){const a={x,z};tembok(a,.35);for(const q of nearCol(a.x,a.z))push(a,q[0],q[1],q[2]+.3);return a}
 const faseJatuh=()=>{const p=clamp(JT.t/JT.T,0,1);return{p,e:1-(1-p)**2,up:smooth(clamp((JT.t-JT.T-JT.R)/JT.B,0,1))}};
-/* tinggi lambungan: level 4 memantul dua kali */
-const lambung=p=>{const L=JT.lv;if(L<4)return Math.sin(p*PI)*[0,.3,.35,2.4][L];return p<.65?Math.sin(p/.65*PI)*3.8:Math.abs(Math.sin((p-.65)/.35*TAU))*(1-p)*2.5};
-function majuJatuh(dt){if(man.state!=='crash')return;const J=JT,S=J.sisi,L=J.lv;J.t+=dt;const{p,e,up}=faseJatuh(),a=geser(J.x0+J.ux*J.j*e,J.z0+J.uz*J.j*e);J.x=man.x=a.x;J.z=man.z=a.z;
- const b=geser(J.x0+(J.ux*J.j*.45-Math.sin(J.yaw)*S)*e,J.z0+(J.uz*J.j*.45-Math.cos(J.yaw)*S)*e);bike.x=b.x;bike.z=b.z;bike.yaw=J.yaw+S*J.spin*e;
- bike.roll=p<1?S*(1.35*Math.min(1,p*(L<2?1:2.5))+(L===3?TAU*e:0)):lerp(S*1.35,-.09,up);
- bike.salto=L>3&&p<1?{q:p,arah:-3,spin:1}:null;
- bike.y=groundY(bike.x,bike.z)+.3*p*(1-up)+(L>2?lambung(p)*.45:0);
+function majuJatuh(dt){if(man.state!=='crash')return;const J=JT,S=J.sisi,L=J.lv;J.t+=dt;const{p,e}=faseJatuh(),a=geser(J.x0+J.ux*J.j*e,J.z0+J.uz*J.j*e);J.x=man.x=a.x;J.z=man.z=a.z;
+ const b=geser(J.x0+(J.ux*J.j*.45-Math.sin(J.yaw)*S)*e,J.z0+(J.uz*J.j*.45-Math.cos(J.yaw)*S)*e),q=Math.min(1,p*2.5);bike.x=b.x;bike.z=b.z;bike.yaw=J.yaw+S*J.spin*e;
+ bike.roll=lerp(bike.roll,S*1.35,q);bike.salto=null;bike.y=groundY(bike.x,bike.z)+.3*q;
+ if(J.nela){const k=(J.j*.6+.9)*J.maju*e,m=geser(J.x0-Math.cos(J.yaw)*k,J.z0+Math.sin(J.yaw)*k);mate.x=m.x;mate.z=m.z;mate.yaw=J.yaw}
  if(p<1&&L>1&&Math.random()<dt*12*L)puff(0,1);
- if(L>3&&J.d===0&&p>=.65){J.d=-1;goyang();bunyiTabrak(2);navigator.vibrate?.(150)}
- if(p>=1&&J.d<1){J.d=1;goyang();if(L>2)bunyiTabrak(1)}
- if(J.t>J.T+J.R+J.B){man.state='foot';man.yaw=J.yaw;bike.salto=null;bike.roll=-.09;bike.stand=true;bike.y=groundY(bike.x,bike.z);if(J.pingsan){HDP.hp=40;flash('Kamu sempat pingsan. Istirahat di bengkel')}}}
-function gambarJatuh(t){const J=JT,{p,e,up}=faseJatuh(),S=J.sisi,L=J.lv,h=1.13*BADAN,P=o=>Object.assign(basePose(),o),w=Math.sin(t*22)*.2*(1-p),
- kaget=P({hL:[.35,1.85+w,-.7],hR:[.35,1.85-w,.7],fL:[.45,.5+w,-.35],fR:[-.35,.3-w,.35]}),
- akhir=[0,
-  P({hip:[0,.72,0],lean:.55,hp:.3,hL:[.2,1.4,-.17],hR:[.25,.75,.3],fL:[.25,.1,-.35],fR:[-.35,.1,.3]}),
-  P({hip:[0,1,0],lean:.5,hp:.3,hL:[.35,1.2,-.25],hR:[.35,1.1,.25],fL:[.45,.5,-.15],fR:[.3,.35,.15]}),
-  P({hL:[0,1.6,-.75],hR:[.3,.9,.5],fL:[.05,.1,-.4],fR:[.4,.45,.25]}),
-  P({hp:-.3,hL:[-.1,2,-.75],hR:[0,1.1,.9],fL:[-.1,.1,-.65],fR:[.25,.2,.55]})][L];
- const pose=up>0?blendPose(akhir,idlePose(t),up):p<.7?blendPose(ridePose(t),kaget,smooth(clamp(p/.25,0,1))):blendPose(kaget,akhir,smooth(clamp((p-.7)/.3,0,1)));
- const rebah=1-up,rz=L>2?-e*(L>3?TAU*2+PI*1.5:PI*1.5)*rebah:0,rx=L===2?S*e*(TAU*2+PI/2)*rebah:L<2?S*Math.sin(p*PI)*.6:0,ry=L>3&&p<1?S*TAU*e:0;
- const y=L<2?h+lambung(p):up>0?lerp(.3,h,up):lerp(h,.3,p*p)+lambung(p),salto=bike.salto;bike.salto=null;
- drawHero(M.chain(M.t(J.x,groundY(J.x,J.z)+y,J.z),M.ry(J.yaw+ry),M.rz(rz),M.rx(rx),M.t(0,-h,0),M.s(BADAN,BADAN,BADAN)),pose,t,{riding:true,wind:p<1?12:0});bike.salto=salto}
+ if(p>=.55&&J.d<1){J.d=1;goyang();if(L>2)bunyiTabrak(1)}
+ if(J.t>J.T+J.R+J.B){man.state='foot';man.yaw=J.yaw;bike.tumbang=S;J.nela=null;if(J.pingsan){HDP.hp=40;flash('Kamu sempat pingsan')}}}
+/* badan jatuh: lambungan rendah, rebah sekali, lalu menempel dan terseret di tanah */
+function badanJatuh(t,x,z,awal,miring){const J=JT,{p,up}=faseJatuh(),L=J.lv,h=1.13*BADAN,P=o=>Object.assign(basePose(),o),w=Math.sin(t*14)*.15*(1-p),
+ kaget=P({hL:[.35,1.7+w,-.65],hR:[.35,1.7-w,.65],fL:[.4,.3,-.3],fR:[-.3,.2,.3]}),
+ akhir=L>2?P({hp:-.2,hL:[.05,1.7,-.7],hR:[.2,1,.7],fL:[.05,ANK,-.35],fR:[.35,.4,.2]}):P({hp:.2,hL:[.35,1.3,-.4],hR:[.3,1,.35],fL:[.3,.25,-.2],fR:[-.15,ANK,.2]}),
+ pose=up>0?blendPose(akhir,idlePose(t),up):p<.4?blendPose(awal,kaget,smooth(clamp(p/.2,0,1))):blendPose(kaget,akhir,smooth(clamp((p-.4)/.35,0,1))),
+ f=smooth(clamp(p*1.7,0,1))*(1-up),naik=Math.sin(clamp(p/.55,0,1)*PI)*[0,.06,.12,.3,.5][L];
+ return{pose,m:M.chain(M.t(x,groundY(x,z)+lapis(x,z)+lerp(h,.24,f)+naik,z),M.ry(J.yaw),M.rz(L>2?1.45*f*J.maju:0),M.rx(J.sisi*miring*f),M.t(0,-h,0),M.s(BADAN,BADAN,BADAN))}}
+function gambarJatuh(t){const J=JT,wind=faseJatuh().p<1?6:0,a=badanJatuh(t,J.x,J.z,ridePose(t),J.lv>2?.2:1.45);
+ drawHero(a.m,a.pose,t,{riding:true,wind});
+ if(J.nela){const n=badanJatuh(t,mate.x,mate.z,J.nela,J.lv>2?-.3:1.4);drawLucia(n.m,{...n.pose,bt:t*1.75},t,GF.r,gfParts,.2)}}
+/* motor tetap rebah sampai dinaiki lagi */
+function urusTumbang(dt){if(!bike.tumbang||man.state==='crash')return;
+ bike.angkat=man.state==='on'&&!man.kb?(bike.angkat||0)+dt/1.2:0;
+ const q=smooth(clamp(bike.angkat,0,1));bike.roll=lerp(bike.tumbang*1.35,-.09,q);bike.y=groundY(bike.x,bike.z)+.3*(1-q);bike.stand=false;
+ if(bike.angkat>=1){bike.tumbang=bike.angkat=0;man.t=0}}
+/* senggolan pelan: motor cuma miring sesuai kecepatan */
+function oleng(S,v){if(v<.5||clock-(bike.olT||0)<.5)return;bike.olT=clock;bike.ol=(S||1)*clamp(v*.03,.03,.3);bike.v*=.9;if(v>3)navigator.vibrate?.(40)}
+/* ===== korban tabrakan motor ===== */
+var JLN=[];
+function ngebut(){return man.state==='ride'&&!man.kb&&Math.abs(bike.v)>1.5}
+function diBan(x,z,r=0){const[u,v]=bRel(x,z),d=u*Math.sign(bike.v);return d>0&&d<1.4+r&&Math.abs(v)<.55+r}
+function pra(P,T){return P?M.mul(P,T):T}
+/* cepat: terpental; pelan: terlindas; sangat cepat: mati (muncul lagi setelah 14 dtk) */
+function kor(o,x,z,yaw,hwn){let k=o.kor;
+ if(k&&clock-k.t>(k.mati?14:5))k=o.kor=null;
+ if(!k){if(!ngebut()||!diBan(x,z))return null;
+  const sp=Math.abs(bike.v),d=Math.sign(bike.v),dx=Math.cos(bike.yaw)*d,dz=-Math.sin(bike.yaw)*d,jauh=sp>7;
+  k=o.kor={t:clock,x,z,dx,dz,jauh:jauh?sp*.25:0,tinggi:jauh?sp*.045:0,mati:sp>9};
+  ciprat([x,groundY(x,z)+.3,z],k.mati?22:7,[dx,0,dz],hwn?.5:1);bunyi(2);goyang();bike.v*=.9;bike.sqv=(bike.sqv||0)+.8;flash(jauh?'Terpental!':'Terlindas!')}
+ const u=clock-k.t,p=clamp(u/.7,0,1),e=1-(1-p)**2,f=smooth(clamp(p*2,0,1))*(k.mati?1:1-smooth(clamp(u-4,0,1))),X=x+k.dx*k.jauh*e,Z=z+k.dz*k.jauh*e,a=hwn?yaw:Math.atan2(-k.dz,k.dx);
+ return M.chain(M.t(X,groundY(X,Z)+Math.sin(p*PI)*k.tinggi+.14*f,Z),M.s(1,k.jauh?1:1-.35*f,1),M.ry(a),hwn?M.rx(1.5*f):M.rz(-1.5*f),M.ry(-a),M.t(-x,-groundY(x,z),-z))}
+function tabrakZombie(){if(!MODE_ZMB||!ngebut())return;for(const q of sasaran()){const o=q.asli?ZH:q;if(!diBan(q.x,q.z,.25)||clock-(o.ditabrak??-9)<1)continue;
+ o.ditabrak=clock;o.hit=0;const sp=Math.abs(bike.v),dx=Math.cos(bike.yaw),dz=-Math.sin(bike.yaw),y=groundY(q.x,q.z)+.8;
+ if(!q.asli){q.x+=dx*sp*.08;q.z+=dz*sp*.08}bunyi(2);goyang();bike.v*=.75;ciprat([q.x,y,q.z],12,[dx,0,dz],besarDarah(q));
+ if((o.hp-=sp*2.5)<=0){ciprat([q.x,y,q.z],22,0,besarDarah(q));geram(q,.35);SN.skor++;o.down=5.8;o.gaya=pilihGaya();o.sisi=Math.random()<.5?-1:1;flash('Zombie terlindas!')}}}
+function kerbauSakit(){krb.sakit=clock;const d=Math.hypot(kb.x-bike.x,kb.z-bike.z)||1;krb.dx=(kb.x-bike.x)/d;krb.dz=(kb.z-bike.z)/d;ciprat([kb.x,kb.y+.9,kb.z],8,[krb.dx,0,krb.dz],1);
+ if(!krb.lepas){const a=diRuas(KRB_AREA,krb.s);krb.arah=krb.dx*a.d[0]+krb.dz*a.d[2]<0?-1:1}}
 function update(dt){const ox=man.x,oz=man.z;
  clock+=dt;man.moving=false;npcUpdate(dt);lompatKaki(dt);majuPukul(dt);
  const riding=man.state==='ride';
@@ -2204,10 +2227,10 @@ function update(dt){const ox=man.x,oz=man.z;
  {const dx=man.x-ox,dz=man.z-oz,on=man.state==='foot';let d=Math.hypot(dx,dz);if(d>1)d=0;
   man.spd=on?lerp(man.spd||0,dt>0?d/dt:0,1-Math.exp(-dt*12)):0;const r=smooth(clamp((man.spd-2)/3,0,1)),dir=dx*Math.cos(man.yaw)-dz*Math.sin(man.yaw)<0?-1:1;
   man.ph=(man.ph||0)+dir*d*TAU/(lerp(1.45,gayaLari[0],r)*Math.max(.65,smooth(clamp(man.spd/1.4,0,1))));if(on&&d<.002&&Math.abs(man.turn||0)>.3){man.ph+=dt*6;man.spd=Math.max(man.spd,.6)}}
- if(man.state==='on'){man.t+=tarikan()?0:dt/(KORBAN.st==='jatuh'&&KORBAN.tunda?1.8:2.9);if(!man.kb){bike.roll=lerp(-.09,0,smooth(man.t*2.2));if(man.t>.2)bike.stand=false}if(man.t>=1){man.state='ride';bike.s=0}}
+ if(man.state==='on'&&!(bike.tumbang&&!man.kb)){man.t+=tarikan()?0:dt/(KORBAN.st==='jatuh'&&KORBAN.tunda?1.8:2.9);if(!man.kb){bike.roll=lerp(-.09,0,smooth(man.t*2.2));if(man.t>.2)bike.stand=false}if(man.t>=1){man.state='ride';bike.s=0}}
  if(man.state==='off'&&man.kb){man.t-=dt/2.5;if(man.t<=0){man.state='foot';const g=sisiKerbau(KS.xa);man.x=g[0];man.z=g[1];man.yaw=kb.yaw;man.kb=false;act=man.next||null;man.next=null}}
  else if(man.state==='off'){man.t-=dt/2.5;bike.roll=lerp(-.09,0,smooth(man.t*2.2));if(man.t<.3)bike.stand=true;if(man.t<=0){man.state='foot';const m=local([0,0,-.75]);man.x=m[0];man.z=m[2];man.yaw=bike.yaw;bike.roll=-.09;act=man.next||null;man.next=null}}
- majuJatuh(dt);servis(dt);
+ majuJatuh(dt);urusTumbang(dt);servis(dt);tabrakZombie();
  if(man.state==='ride'&&!man.kb){vertical(dt);bike.spin+=bike.v*dt/WRAD;if(Math.abs(bike.v)>4&&!bike.air&&Math.random()<dt*Math.abs(bike.v)*(roadDist(bike.x,bike.z)>ROAD_W/2?4:1))puff(WR[0]-.3,.7)}
  for(let i=dust.length-1;i>=0;i--){const d=dust[i];d.l-=dt*1.5;d.p=add(d.p,mulS(d.v,dt));d.v=mulS(d.v,1-dt*2);if(d.l<=0)dust.splice(i,1)}
  if(man.state==='foot'&&!man.moving&&!walkTo&&act)man.yaw=angTo(man.yaw,Math.atan2(-(cam.eye[2]-man.z),cam.eye[0]-man.x),1-Math.exp(-dt*5));
@@ -2222,6 +2245,7 @@ function update(dt){const ox=man.x,oz=man.z;
  [dog.x,dog.z]=keepOut(dog.x,dog.z);
  catUpdate(dt);separate();rhPijak(dt);if(rhDalam(dog.x,dog.z)){const[u,v]=keLokal(RH,dog.x,dog.z),a=Math.abs(u)/9>Math.abs(v)/10?[Math.sign(u)*9,v]:[u,Math.sign(v)*10],c=Math.cos(RH.yaw),s=Math.sin(RH.yaw);dog.x=RH.x+a[0]*c+a[1]*s;dog.z=RH.z-a[0]*s+a[1]*c}offRoad(dog,.8);offRoad(cat,.7);
  dog.gerak=lerp(dog.gerak||0,dt>0?Math.hypot(dog.x-gx,dog.z-gz)/dt:0,.2);
+ for(const a of[dog,cat])if(a.kor){if(clock-a.kor.t>(a.kor.mati?14:5))a.kor=null;else{a.x=a.kor.x;a.z=a.kor.z;a.gerak=0;if(a===cat)a.walk=false}}
 }
 /* ===== adegan ===== */
 const PUFF=(()=>{const g=new Geo();g.ball([0,0,0],1,1,1,[206,180,140],8,6);return g.build()})();
@@ -2239,11 +2263,12 @@ function scene(night){
   p=manStyle(p,t);
   drawHero(M.chain(M.t(man.x,(man.gy??groundY(man.x,man.z))+lapis(man.x,man.z)+(man.j?man.j.y:0),man.z),M.ry(man.yaw+(man.pkY||0)+(man.pk&&man.pk.sp||0)),putar(man.j&&man.j.salto,-1,.75),M.s(BADAN,BADAN,BADAN)),p,t)}
  else if(man.state==='crash')gambarJatuh(t);
+ else if(man.state==='on'&&bike.tumbang&&!man.kb){const b=Math.sin(clamp(bike.angkat||0,0,1)*PI);drawHero(M.chain(M.t(man.x,groundY(man.x,man.z)+lapis(man.x,man.z),man.z),M.ry(bike.yaw-PI/2),M.s(BADAN,BADAN,BADAN)),blendPose(idlePose(t),Object.assign(basePose(),{hip:[-.15,.85,0],lean:.8,hp:.3,hL:[.6,.85,-.25],hR:[.6,.85,.25],fL:[.1,ANK,-.25],fR:[-.2,ANK,.25]}),b),t,{riding:true,wind:0})}
  else if(man.kb)drawHero(pelana(false,man.state==='ride'?1:man.t),man.state==='ride'?dudukKerbau():poseKerbau(man.t,t),t,{riding:true,wind:Math.abs(kb.v)});
  else{const p=man.state==='ride'?ridePose(t):mountPose(man.t,t);drawHero(bikeMatrix(bike),p,t,{riding:true,wind:man.state==='ride'?Math.abs(bike.v):0})}
- if(mate.seat>0||mate.y!==undefined)drawMate(t);else at(mate.x,mate.z,()=>drawMate(t));const f=man.state==='foot'?man:kendara();
+ if(man.state==='crash'&&JT.nela);else if(mate.seat>0||mate.y!==undefined)drawMate(t);else at(mate.x,mate.z,()=>drawMate(t));const f=man.state==='foot'?man:kendara();
  for(const n of NPC){if(Math.hypot(n.x-f.x,n.z-f.z)>55)continue;const d=Math.hypot(n.x-f.x,n.z-f.z),p=d<15&&man.state==='foot'?blendPose(idlePose(t+n.seed*3),n.fn(t+n.seed),smooth((15-d)/3)):idlePose(t+n.seed*3);
-  const yaw=d<12?angTo(n.yaw,Math.atan2(-(f.z-n.z),f.x-n.x),smooth((12-d)/5)):n.yaw;at(n.x,n.z,()=>NB&&drawLucia(M.chain(M.t(n.x,groundY(n.x,n.z),n.z),M.ry(yaw),M.s(BADAN,BADAN,BADAN)),p,t,NB.R,NB.parts))}
+  const yaw=d<12?angTo(n.yaw,Math.atan2(-(f.z-n.z),f.x-n.x),smooth((12-d)/5)):n.yaw;at(n.x,n.z,()=>NB&&drawLucia(pra(kor(n,n.x,n.z,0,0),M.chain(M.t(n.x,groundY(n.x,n.z),n.z),M.ry(yaw),M.s(BADAN,BADAN,BADAN))),p,t,NB.R,NB.parts))}
  at(dog.x,dog.z,()=>drawDog(dog.x,dog.z,dog.yaw,t,dog.gerak||0));
  at(cat.x,cat.z,()=>drawCat(t));
  gambarBengkel();for(const d of dust){const r=(.05+(1-d.l)*.22)*(d.s||1);draw(PUFF,M.mul(M.t(...d.p),M.s(r,r,r)),{alpha:d.l*.38,noShadow:1})}
@@ -2459,7 +2484,7 @@ function efek(dt){
  if(adegan){FX.sudut=2.4-1.9*smooth(man.t);FX.jarak=3.8}else if(lompat){FX.sudut=FX.k<.02?1.3:lerp(FX.sudut,1.3,1-Math.exp(-dt*4));FX.jarak=5}
  const jt=!!sinema&&man.state==='crash';if(jt){const a=JT.t<JT.T*.5?0:JT.t<JT.T+.3?1:2;FX.sudut=[1.55,2.5,-.4-JT.t*.15][a];FX.jarak=[3.6,2.6,3][a]+JT.lv*.55}
  FX.k=lerp(FX.k,adegan||lompat||jt?1:0,1-Math.exp(-dt*(adegan||lompat||jt?3.5:4)));
- FX.lambat=lerp(FX.lambat,lompat?.45:jt&&JT.lv>1&&JT.t<JT.T?[1,1,.6,.42,.3][JT.lv]:1,1-Math.exp(-dt*8));
+ FX.lambat=lerp(FX.lambat,lompat?.45:jt&&JT.lv>1&&JT.t<JT.T?[1,1,1,.7,.55][JT.lv]:1,1-Math.exp(-dt*8));
  FX.zoom=lerp(FX.zoom,adegan?.82:1,1-Math.exp(-dt*3));
  $('app').classList.toggle('adegan',adegan||jt);$('app').classList.toggle('tabrak',jt)}
 for(const sisi of['top','bottom']){const d=document.createElement('div');d.className='pita';d.style[sisi]='0';document.getElementById('app').appendChild(d)}
@@ -3245,11 +3270,11 @@ async function simpanGame(){
 const KUNCI_POS='matikPosisi2';
 function simpanPosisi(){try{let x=man.x,z=man.z,y=man.y;
  if(man.state!=='foot'){const m=man.kb?kbW(0,1.2):local([0,0,-.75]);x=m[0];z=man.kb?m[1]:m[2];y=null}
- const motor=q=>({k:q.k||'m',x:q.x,z:q.z,yaw:q.yaw,r:q.rebah?1:0});
+ const motor=q=>({k:q.k||'m',x:q.x,z:q.z,yaw:q.yaw,r:q.rebah||q.tumbang?1:0});
  localStorage.setItem(KUNCI_POS,JSON.stringify({o:[x,z,man.yaw,y],b:motor(bike),p:parkir().map(motor)}))}catch(e){}}
 function muatPosisi(){try{const d=JSON.parse(localStorage.getItem(KUNCI_POS));if(!d)return;
  const sah=q=>q&&[q.x,q.z,q.yaw].every(Number.isFinite)&&(!['x','n','s'].includes(q.k)||motorK(q.k).length>0);
- if(sah(d.b))pasang(d.b);
+ if(sah(d.b)){pasang(d.b);if(d.b.r)bike.tumbang=-1}
  if(Array.isArray(d.p))PARKIR=d.p.filter(sah).map(q=>({k:q.k,x:q.x,z:q.z,yaw:q.yaw,rebah:q.r?-1:0}));
  const[x,z,yaw,y]=d.o;if([x,z,yaw].every(Number.isFinite))Object.assign(man,{x,z,yaw,y:Number.isFinite(y)?y:undefined,gy:undefined})}catch(e){}}
 function ingatPosisi(){muatPosisi();setInterval(()=>{bebaskan();simpanPosisi()},2000);addEventListener('pagehide',simpanPosisi);document.addEventListener('visibilitychange',()=>{if(document.hidden)simpanPosisi()})}
@@ -3292,7 +3317,7 @@ async function lobi(){const L=$('load');
     {const muat=async(nm,f)=>{const a=bagianModel(nm);if(!a.length){gagal.push(nm+' (tidak ada)');return}info.textContent='Menyiapkan '+nm+'…';try{const bl=[];for(const d of a)bl.push(await isi(d));await f(await new Blob(bl).arrayBuffer())}catch(e){gagal.push(nm+': '+e.message)}};
    await muat('nabila',async b=>NB=await bacaTracey(b,false,true));
    await muat('anjing',async b=>DOG=await bacaHewan(b,0.85,/stand/i));await muat('kucing',async b=>{KUC=await bacaHewan(b,0.428,/take/i);KJ=await bacaHewan(b,0.428,/take/i);KD=await bacaHewan(b,0.428,/take/i)});
-   if(NB)for(const n of NPC)COL.push([n.x,n.z,.45])}bensinM=H['pohon3'];for(const b of BGN)b.m=H[b.n].length?H[b.n]:null;DINDING.length=0;for(const b of BGN){const P=b.m&&b.m.peta;if(!P||b.x===undefined)continue;
+   if(NB)for(const n of NPC)COL.push(Object.assign([n.x,n.z,.45],{org:n}))}bensinM=H['pohon3'];for(const b of BGN)b.m=H[b.n].length?H[b.n]:null;DINDING.length=0;for(const b of BGN){const P=b.m&&b.m.peta;if(!P||b.x===undefined)continue;
     b.peta=P;b.jari=Math.hypot(Math.max(-P.x0,P.x0+P.nx*P.s),Math.max(-P.z0,P.z0+P.nz*P.s));DINDING.push(b);lepasCol(new Set(b.titik))}if(BGN.some(b=>!b.m))for(const b of BGN){if(b.m||b.x===undefined)continue;const s=new Set([...BGN_COL].filter(c=>Math.hypot(c[0]-b.x,c[1]-b.z)<Math.hypot(b.uk[0],b.uk[2])/2+.1));lepasCol(s)}for(const P of POHON)if(H[P.nama].length&&!P.bagian)siapkanPohon(P,H[P.nama]);lepasPohon();
    {const a=bagianModel('animated_ocean_scene_tutorial_example_1');if(!a.length)gagal.push('air empang (tidak ada)');else try{const bl=[];for(const d of a)bl.push(await isi(d));OMBAK=bacaOmbak(await new Blob(bl).arrayBuffer());airM=null}catch(e){gagal.push('air empang: '+e.message)}}
    {const a=bagianModel('waste_picker_pemulung_sampah');if(!a.length)gagal.push('waste_picker_pemulung_sampah (tidak ada)');else try{const bl=[];for(const d of a)bl.push(await isi(d));PML=await bacaPemulung(await new Blob(bl).arrayBuffer())}catch(e){gagal.push('pemulung-sampah: '+e.message)}}
