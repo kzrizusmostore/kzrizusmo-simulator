@@ -3058,7 +3058,6 @@ function drawPohon(){const batas=Q()[4]||(Q()[3]?32:20); /* meter: lebih dekat d
 /* bensin eceran (assets/pohon3.glb) */
 function drawBangunan(){for(const b of BGN){if(!b.m||b.x===undefined)continue;const d=Math.hypot(b.x-cam.tgt[0],b.z-cam.tgt[2]),y=terrY(b.x,b.z)+rampY(b.x,b.z);
  const r=Math.hypot(b.uk[0],b.uk[2])/2;if(d>150+r||!nampak(b.x,y+b.uk[1]/2,b.z,Math.hypot(...b.uk)/2+2))continue;
- if(b.tahan){if(d<45+r)continue;b.tahan=0}
  for(const q of b.m)draw(q.m,M.mul(M.t(b.x,y,b.z),M.ry(b.yaw)),{cut:2,tex:q.tex,tint:q.tint,spec:.06,shin:14,noShadow:d>45+r})}}
 function drawBensin(){if(!BENSIN)return;const{x,z,yaw}=BENSIN,d=Math.hypot(x-cam.tgt[0],z-cam.tgt[2]);if(d<90)for(const q of bensinM)draw(q.m,M.mul(M.t(x,groundY(x,z),z),M.ry(yaw)),{cut:2,tex:q.tex,tint:q.tint,spec:.08,shin:16,noShadow:d>30})}
 
@@ -3438,7 +3437,7 @@ async function lobi(){const L=$('load');
      for(const b of BGN){if(b.n!==n)continue;b.m=m;if(b.x===undefined)continue;const jari=Math.hypot(b.uk[0],b.uk[2])/2;
       if(!m){lepasCol(new Set([...BGN_COL].filter(c=>Math.hypot(c[0]-b.x,c[1]-b.z)<jari+.1)));continue}
       const P=m.peta;if(P){b.peta=P;b.jari=Math.hypot(Math.max(-P.x0,P.x0+P.nx*P.s),Math.max(-P.z0,P.z0+P.nz*P.s));DINDING.push(b);lepasCol(new Set(b.titik))}
-      if(L.hidden){b.tahan=1;if([man,bike,...parkir()].some(q=>Math.hypot(q.x-b.x,q.z-b.z)<(b.jari||jari)+2))keluarkanDariBangunan(true)}}
+      if(L.hidden){if([man,bike,...parkir()].some(q=>Math.hypot(q.x-b.x,q.z-b.z)<(b.jari||jari)+2))keluarkanDariBangunan(true)}}
      for(const P of POHON)if(P.nama===n){if(m&&!P.bagian)siapkanPohon(P,m);if(!P.bagian)lepasCol(P.col)}
      if(n==='pohon3'){bensinM=H[n];if(!bensinM.length)lepasCol(BENSIN_COL)}
      for(const k of KMB)if(k.n===n){k.m=m;if(!m)lepasCol(k.col)}})}
@@ -3459,6 +3458,7 @@ async function lobi(){const L=$('load');
    const jalankan=async t=>{const m=performance.now();try{await t.go()}catch(e){if(e.rusak)throw e;gagal.push(t.n+': '+e.message)}WAKTU[t.n]=Math.round(performance.now()-m)};
    const inti=T.filter(t=>t.j(P0)<=t.r);antri=T.filter(t=>!inti.includes(t));dibaca=()=>{};
    const dasar=capai;let i=0;for(const t of inti){info.textContent='Menyiapkan '+t.n+'…';await jalankan(t);tampil(Math.min(99,dasar+(99-dasar)*++i/inti.length))}
+   for(const b of BGN)if(!b.m&&b.titik&&TINGGI[b.n])lepasCol(new Set(b.titik));
    let sibuk=Promise.resolve();const jeda=()=>new Promise(r=>setTimeout(r,120));
    siapArea=async(x,z)=>{await sibuk;const a=antri.filter(t=>t.j({x,z})<=t.r);antri=antri.filter(t=>!a.includes(t));for(const t of a)await jalankan(t).catch(e=>gagal.push(e.message));petaDasar=null};
    latar=async()=>{const m=performance.now();while(antri.length){const p=man.state==='foot'?man:kendara();antri.sort((a,b)=>a.j(p)-b.j(p));sibuk=jalankan(antri.shift()).catch(e=>gagal.push(e.message));await sibuk;await jeda()}
